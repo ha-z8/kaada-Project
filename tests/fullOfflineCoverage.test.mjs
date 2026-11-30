@@ -28,7 +28,8 @@ test('independent voice runtime is optional and loaded only by an explicit actio
  const setup=await source('src/components/VoiceCompatibilitySetup.jsx');
  assert.match(setup,/تأكيد التنزيل/);
  assert.doesNotMatch(app,/from '\.\/lib\/offlineVoice\.js'/);
- assert.match(voice,/new SpeechSynthesisUtterance\(text\)/);
+ assert.match(voice,/new SpeechSynthesisUtterance\(prepared\.text\)/);
+ assert.match(voice,/voiceTextWithOffsets\(text\)/);
  assert.doesNotMatch(sw,/huggingface\.co/);
 });
 test('each private read family has an IndexedDB offline fallback and server writes remain verified',async()=>{
