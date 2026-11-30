@@ -86,12 +86,17 @@ export async function synthesizePiper(text,modelKey,modelBlob,config,speakerId=0
  const runtime=await initializePiperModel(modelKey,modelBlob,config);
  const ids=await phonemize(String(text).trim(),config);
  const {ort,session}=runtime;
+ // Arabic models benefit from a modestly slower articulation baseline. Keep
+ // existing noise settings and leave English articulation unchanged.
+ const arabic=/^ar(?:[-_]|$)/i.test(config.espeak?.voice||'')||/^ar[_-]/i.test(modelKey);
+ const baseLength=Number(config.inference?.length_scale??1);
+ const lengthScale=Number.isFinite(baseLength)&&baseLength>0?baseLength*(arabic?1.12:1):1;
  const feeds={
   input:new ort.Tensor('int64',BigInt64Array.from(ids),[1,ids.length]),
   input_lengths:new ort.Tensor('int64',BigInt64Array.of(BigInt(ids.length)),[1]),
   scales:new ort.Tensor('float32',Float32Array.from([
    Math.min(.55,Number(config.inference?.noise_scale??0.55)),
-   Number(config.inference?.length_scale??1),
+   lengthScale,
    Math.min(.65,Number(config.inference?.noise_w??0.65))
   ]),[3])
  };
