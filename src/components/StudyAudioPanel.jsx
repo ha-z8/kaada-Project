@@ -141,7 +141,7 @@ export default function StudyAudioPanel({
        </div>
        {track==='mixed'&&<p className="modern-language-hint"><Languages size={15}/> {explanationOnly?'يقرأ الشرح الإنجليزي ثم العربي لنفس المقطع.':'يقرأ الإنجليزي ثم الترجمة العربية لنفس المقطع، بعدها ينتقل للمقطع التالي تلقائيًا.'}</p>}
      </SettingsGroup>
-     <SettingsGroup title="اختيار الأصوات" subtitle="العربية والإنجليزية" icon={Mic2} initiallyOpen={false}>
+     <SettingsGroup title="الأصوات" subtitle="العربية والإنجليزية" icon={Mic2} initiallyOpen={false}>
        <p className="player-hint">تختلف الأصوات المتاحة باختلاف الجهاز والمتصفح.</p>
        <div className="modern-voice-stack">
         {<VoiceSelection language="en" groups={enVoices} selected={selectedEnVoice} onSelect={onEnglishVoiceChange} onPreview={onPreviewVoice} previewing={previewingVoice}/>}

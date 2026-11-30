@@ -179,8 +179,7 @@ export default function OfflineSyncCenter({userId,library,onSynced,onPrepareLibr
        'تنزيل جميع التسجيلات ('+recordingPaths.length+')'}
     </button>}
     {!!queue.length&&<button type="button" className="outline-btn" onClick={exportQueue}>
-     <Download size={15}/> حفظ نسخة احتياطية</button>}</StudySettingsGroup>}
-   </div>
+     <Download size={15}/> حفظ نسخة احتياطية</button>}
    {!!queue.length&&<div className="offline-center-queue">
     {queue.map(item=><div key={item.operationId} className="offline-center-operation">
      <strong>{ENTITY_NAMES[item.entity]||item.entity}</strong>
@@ -196,6 +195,9 @@ export default function OfflineSyncCenter({userId,library,onSynced,onPrepareLibr
    </div>}
    {userId&&!queue.length&&<div className="offline-center-clean"><CheckCircle2 size={17}/> لا توجد تغييرات محلية تنتظر الخادم.</div>}
    {lastSync&&<small className="offline-center-last">آخر فحص: {lastSync.toLocaleTimeString('ar-SA')}</small>}
+</StudySettingsGroup>}
+   </div>
+
   </section>}
  </div>;
 }
