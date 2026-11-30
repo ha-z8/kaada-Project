@@ -17,7 +17,7 @@ test('mixed playback falls back from unavailable Arabic online voice to Arabic s
  finally{retryOnlineVoices();if(oldWindow===undefined)delete globalThis.window;else globalThis.window=oldWindow;if(oldUtterance===undefined)delete globalThis.SpeechSynthesisUtterance;else globalThis.SpeechSynthesisUtterance=oldUtterance;if(oldNav)Object.defineProperty(globalThis,'navigator',oldNav);else delete globalThis.navigator}
 });
 
-test('only one independent English speaker appears, never the retired Arabic speaker',()=>{const ar=compatibleVoiceGroups({female:[],male:[]},'ar',{ar:true,en:true});assert.ok(!ar.other.some(v=>v.independent));const en=compatibleVoiceGroups({female:[],male:[]},'en',{en:true});assert.deepEqual(en.other.filter(v=>v.independent).map(v=>v.id),['compat:en:independent']);});
+test('one independent speaker per prepared language, with the retired Arabic model replaced',()=>{const ar=compatibleVoiceGroups({female:[],male:[]},'ar',{ar:true,en:true});assert.deepEqual(ar.other.filter(v=>v.independent).map(v=>v.id),['compat:ar:independent']);assert.equal(INDEPENDENT_VOICE_IDS.ar,'piper:ar_JO-kareem-medium');const en=compatibleVoiceGroups({female:[],male:[]},'en',{en:true});assert.deepEqual(en.other.filter(v=>v.independent).map(v=>v.id),['compat:en:independent']);assert.ok(!compatibleVoiceGroups({female:[],male:[]},'ar',{ar:false}).other.some(v=>v.independent));});
 
 import {languageRuns,modelPhonemeIds,cleanVoiceText} from '../src/lib/voiceText.js';
 test('phonemes follow the actual trained model mapping, not generic IDs',()=>{assert.deepEqual(modelPhonemeIds(['a','b'],{phoneme_id_map:{'^':[1],'_':[0],'$':[2],a:[74],b:[53]}}),[1n,0n,74n,0n,53n,0n,2n]);assert.equal(cleanVoiceText('ع\u200fربي'), 'عربي');});

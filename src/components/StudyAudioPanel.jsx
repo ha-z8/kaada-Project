@@ -151,7 +151,7 @@ export default function StudyAudioPanel({
         <RotateCcw size={15}/> تحديث قائمة الأصوات المتصلة
        </button>
       </SettingsGroup>
-      <SettingsGroup title="الصوت دون إنترنت" subtitle="Noah · الإنجليزية" icon={Download}><VoiceCompatibilitySetup onPrepared={(_,id)=>onEnglishVoiceChange(id)}/></SettingsGroup>
+      <SettingsGroup title="الصوت دون إنترنت" subtitle="كريم · Noah" icon={Download}><VoiceCompatibilitySetup onPrepared={(lang,id)=>lang==='ar'?onArabicVoiceChange(id):onEnglishVoiceChange(id)}/></SettingsGroup>
       <SettingsGroup title="إعدادات التشغيل" subtitle={'السرعة '+speed+'× · '+(continueListening?'تلقائي':'مقطع واحد')} icon={Settings2}>
        <div className="modern-settings-line"><span>سرعة القراءة</span><div className="modern-speed-pills">
          {SPEEDS.map(value=><button key={value} type="button" className={speed===value?'selected':''} onClick={()=>onSpeedChange(value)}>{value}×</button>)}
