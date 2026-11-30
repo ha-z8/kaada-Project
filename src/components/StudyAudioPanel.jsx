@@ -13,7 +13,7 @@ const SPEEDS=[.85,1,1.15,1.3,1.5];
 function SettingsGroup({title,subtitle,icon,children,initiallyOpen=false,className=''}){return <StudySettingsGroup title={title} summary={subtitle} icon={icon} initiallyOpen={initiallyOpen} className={className}>{children}</StudySettingsGroup>}
 function VoiceSelection({language,groups,selected,onSelect,onPreview,previewing}){
  const arabic=language==='ar';
- const title=arabic?'الأصوات العربية':'الأصوات الإنجليزية';
+ const title=arabic?'الأصوات العربية المتصلة':'الأصوات الإنجليزية المتصلة';
  const online=navigator.onLine!==false;
  const genders=[{key:'female',title:'أصوات نسائية'},{key:'male',title:'أصوات رجالية'}];
  const slots=genders.flatMap(({key})=>Array.from({length:3},(_,index)=>({
@@ -21,14 +21,14 @@ function VoiceSelection({language,groups,selected,onSelect,onPreview,previewing}
  }))).filter(v=>v.speaker?.id&&v.speaker.localService===false);
  const available=slots.filter(v=>v.speaker?.id&&v.speaker.localService===false);
  const chosen=available.find(v=>v.speaker.id===selected);
- const compatible=(groups?.other||[]).filter(v=>v.compatibility||v.localService===false);
+ const compatible=(groups?.other||[]).filter(v=>v.localService===false);
  useNotice(!available.length&&!(groups?.other||[]).some(v=>v.localService===false)?'بعض الأصوات غير متاحة على جهازك':'','info');
  return <div className={'voice-lang-block '+(arabic?'voice-lang-ar':'voice-lang-en')} dir="rtl">
   <div className="voice-lang-title">
    <strong>{title}</strong>
    <small>{available.length+compatible.filter(v=>v.localService===false).length} أصوات متصلة</small>
   </div>
-  {compatible.map(auto=><div key={auto.id} className="compat-voice-choice"><button className="outline-btn" aria-pressed={selected===auto.id} onClick={()=>onSelect(auto.id)}>{auto.label}</button><button className="outline-btn" onClick={()=>onPreview(language,auto.id)}><Play size={14}/> تجربة</button></div>)}
+  {compatible.map(auto=><div key={auto.id} className="compat-voice-choice"><button className="outline-btn" disabled={!online} aria-pressed={selected===auto.id} onClick={()=>onSelect(auto.id)}>{auto.label}</button><button className="outline-btn" disabled={!online} onClick={()=>onPreview(language,auto.id)}>{previewing===language+':'+auto.id?<Square size={14} fill="currentColor"/>:<Play size={14}/>} {previewing===language+':'+auto.id?'إيقاف':'تجربة'}</button></div>)}
   {chosen&&<div className="voice-current-summary" aria-live="polite">
    <Check size={14}/><span>الصوت المختار: {chosen.label}</span>
   </div>}
@@ -115,7 +115,7 @@ export default function StudyAudioPanel({
          {playing?<Pause size={28} fill="currentColor"/>:<Play size={28} fill="currentColor"/>}
        </button>
        <button className="modern-control-side" type="button" onClick={()=>onSectionChange(sectionIndex+1)} disabled={sectionIndex>=sectionCount-1} title="المقطع التالي" aria-label="المقطع التالي"><SkipForward size={21}/></button>
-       <button className="modern-control-stop" type="button" onClick={onStop} disabled={!playing&&!paused&&!previewingVoice} title="إيقاف كامل" aria-label="إيقاف الصوت"><Square size={17}/></button>
+       <button className="modern-control-stop" type="button" onClick={onStop} disabled={!playing&&!paused&&!previewingVoice} title="إيقاف الصوت بالكامل" aria-label="إيقاف الصوت بالكامل"><Square size={17} fill="currentColor"/></button>
      </div>
      <div className="modern-control-caption">{playing?'اضغط للإيقاف المؤقت':paused?'اضغط للمتابعة من نفس الموضع':'اضغط للبدء من المقطع الحالي'}</div>
 
@@ -141,17 +141,15 @@ export default function StudyAudioPanel({
        </div>
        {track==='mixed'&&<p className="modern-language-hint"><Languages size={15}/> {explanationOnly?'يقرأ الشرح الإنجليزي ثم العربي لنفس المقطع.':'يقرأ الإنجليزي ثم الترجمة العربية لنفس المقطع، بعدها ينتقل للمقطع التالي تلقائيًا.'}</p>}
      </SettingsGroup>
-     <SettingsGroup title="الأصوات" subtitle="العربية والإنجليزية" icon={Mic2} initiallyOpen={false}>
+     <SettingsGroup title="الأصوات العربية · متصلة" subtitle="تتطلب الإنترنت" icon={Mic2}><VoiceSelection language="ar" groups={arVoices} selected={selectedArVoice} onSelect={onArabicVoiceChange} onPreview={onPreviewVoice} previewing={previewingVoice}/></SettingsGroup>
+     <SettingsGroup title="الأصوات الإنجليزية · متصلة" subtitle="تتطلب الإنترنت" icon={Mic2}><VoiceSelection language="en" groups={enVoices} selected={selectedEnVoice} onSelect={onEnglishVoiceChange} onPreview={onPreviewVoice} previewing={previewingVoice}/></SettingsGroup>
+     <SettingsGroup title="تحديث الأصوات المتصلة" subtitle="بحسب الجهاز والمتصفح" icon={RotateCcw}>
        <p className="player-hint">تختلف الأصوات المتاحة باختلاف الجهاز والمتصفح.</p>
-       <div className="modern-voice-stack">
-        {<VoiceSelection language="en" groups={enVoices} selected={selectedEnVoice} onSelect={onEnglishVoiceChange} onPreview={onPreviewVoice} previewing={previewingVoice}/>}
-        {<VoiceSelection language="ar" groups={arVoices} selected={selectedArVoice} onSelect={onArabicVoiceChange} onPreview={onPreviewVoice} previewing={previewingVoice}/>}
-       </div>
        <button type="button" className="outline-btn" onClick={onRefreshVoices}>
         <RotateCcw size={15}/> تحديث قائمة الأصوات المتصلة
        </button>
       </SettingsGroup>
-      <SettingsGroup title="الصوت دون إنترنت" subtitle="كريم · Noah" icon={Download}><VoiceCompatibilitySetup onPrepared={(lang,id)=>lang==='ar'?onArabicVoiceChange(id):onEnglishVoiceChange(id)}/></SettingsGroup>
+      <SettingsGroup title="الأصوات المحلية · دون إنترنت" subtitle="كريم · Noah" icon={Download}><VoiceCompatibilitySetup selected={{ar:selectedArVoice,en:selectedEnVoice}} onPreview={onPreviewVoice} previewing={previewingVoice} disabled={playing||paused} onPrepared={(lang,id)=>lang==='ar'?onArabicVoiceChange(id):onEnglishVoiceChange(id)}/></SettingsGroup>
       <SettingsGroup title="إعدادات التشغيل" subtitle={'السرعة '+speed+'× · '+(continueListening?'تلقائي':'مقطع واحد')} icon={Settings2}>
        <div className="modern-settings-line"><span>سرعة القراءة</span><div className="modern-speed-pills">
          {SPEEDS.map(value=><button key={value} type="button" className={speed===value?'selected':''} onClick={()=>onSpeedChange(value)}>{value}×</button>)}
