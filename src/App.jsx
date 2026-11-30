@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { configured, supabase } from './lib/supabase.js';
 import { extractText, splitIntoSections, detectChapters, extractPdfStudy, supportedImportType } from './lib/import.js';
-import { speechParts, speakAdaptiveParts as speakParts, compatibleVoiceGroups, readPreparedVoiceFlags, PREPARED_VOICE_EVENT, VOICE_FALLBACK_EVENT, stopSpeech, pauseSpeech, resumeSpeech, sourceLanguage, getAvailableVoices, retryOnlineVoices, voiceTestText, ONLINE_VOICE_UNAVAILABLE_EVENT } from './lib/speech.js';
+import { speechParts, speakAdaptiveParts as speakParts, compatibleVoiceGroups, readPreparedVoiceFlags, PREPARED_VOICE_EVENT, VOICE_FALLBACK_EVENT, stopSpeech, pauseSpeech, resumeSpeech, sourceLanguage, getAvailableVoices, retryOnlineVoices, voiceTestText, unlockSpeechAudio, ONLINE_VOICE_UNAVAILABLE_EVENT } from './lib/speech.js';
 import {cleanupRetiredVoiceDownloads} from './lib/retiredVoiceCleanup.js';
 import * as api from './lib/api.js';
 import { lockVoiceCatalog, FIXED_VOICE_CATALOG_KEY } from './lib/systemVoices.js';
@@ -555,7 +555,7 @@ export default function App() {
         : 'لا يوجد نص '+(targetPurpose==='explain'?'للشرح':'للقراءة')+' بهذه اللغة في الفقرة '+number+'.');
       return;
     }
-    stop();
+    stop();unlockSpeechAudio();
     if(changed){setTrack(targetTrack);setPurpose(targetPurpose)}
     const runId=playbackRunRef.current;
     const names={ar:effectiveArVoice,en:effectiveEnVoice};

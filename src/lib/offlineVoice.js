@@ -145,7 +145,7 @@ export async function storedOfflineVoiceIds(){
  return statuses.filter(Boolean);
 }
 export async function cacheTtsRuntime(){
- if(cachedRuntimePromise)return cachedRuntimePromise;
+ if(cachedRuntimePromise){await cachedRuntimePromise;if(await runtimePresent())return true;cachedRuntimePromise=null;}
  cachedRuntimePromise=(async()=>{
   if(typeof caches==='undefined')throw Error('المتصفح لا يسمح بحفظ مكوّنات الصوت.');
   const cache=await caches.open(RUNTIME_CACHE);

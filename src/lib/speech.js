@@ -292,6 +292,16 @@ export async function prepareIndependentVoice(language){
  return 'compat:'+language+':independent';
 }
 let sharedAudioContext=null;
+/** Unlock during a real play gesture before asynchronous document loading. */
+export function unlockSpeechAudio(){
+ try{
+  const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;
+  if(!sharedAudioContext||sharedAudioContext.state==='closed')sharedAudioContext=new C();
+  if(sharedAudioContext.state!=='running')void sharedAudioContext.resume().catch(()=>{});
+  return sharedAudioContext;
+ }catch{return null;}
+}
+
 export const VOICE_FALLBACK_EVENT='hsa:voice-compatibility';
 function fallbackNotice(language,method){
  try{window.dispatchEvent(new CustomEvent(VOICE_FALLBACK_EVENT,{detail:{language,method}}));}catch{}
@@ -310,7 +320,7 @@ export function speakAdaptiveParts(parts,speed=1,onStart,onDone,onError,preferre
  const announce=(lang,method)=>{const key=lang+':'+method;if(!announced.has(key)){announced.add(key);fallbackNotice(lang,method)}};
  // Open Web Audio synchronously during the actual play gesture when it may
  // be needed. No model download or inference occurs here.
- try{const C=window.AudioContext||window.webkitAudioContext;if(C&&globalThis.navigator?.userActivation?.isActive!==false){if(!context||context.state==='closed')sharedAudioContext=context=new C();void context.resume().catch(()=>{});}}catch{}
+ if(globalThis.navigator?.userActivation?.isActive!==false)context=unlockSpeechAudio()||context;
  const close=()=>{engine?.releaseIndependentInference?.();context=null;};
  const controller={cancel(){cancelled=true;child?.();try{source?.stop()}catch{}release?.();waitResume?.();close();},pause(){paused=true;if(source&&context)void context.suspend().catch(()=>{});else if(audioElement)audioElement.pause();else window.speechSynthesis?.pause?.();},resume(){paused=false;if(context&&source)void context.resume().catch(()=>{});else if(audioElement)void audioElement.play().catch(()=>{});else window.speechSynthesis?.resume?.();waitResume?.();}};
  adaptivePlayback=controller;
@@ -337,14 +347,16 @@ export function speakAdaptiveParts(parts,speed=1,onStart,onDone,onError,preferre
   announce(language,'independent');
   const blob=await engine.synthesizeOfflineVoice(cleanVoiceText(item.text),id);
   if(cancelled)return;await wait();if(cancelled)return;
-  if(!context){const C=window.AudioContext||window.webkitAudioContext;if(C){sharedAudioContext=context=new C();}}
+  if(!context||context.state==='closed')context=unlockSpeechAudio();
   if(context){
    if(context.state!=='running'){let timer;try{await Promise.race([context.resume(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('اضغط تشغيل للسماح بالصوت.')),5000)})]);}finally{clearTimeout(timer)}}
    const buffer=await context.decodeAudioData(await blob.arrayBuffer());
-   if(cancelled)return;
+   if(cancelled)return;await wait();if(cancelled)return;
+   if(context.state!=='running')throw Error('لم يسمح المتصفح بتشغيل الصوت. اضغط زر تجربة Noah أو الاستماع مرة أخرى.');
+   if(!buffer.length||buffer.duration<=0)throw Error('لم يصل مقطع صوتي صالح للتشغيل.');
    const node=context.createBufferSource(),gain=context.createGain();source=node;
    node.buffer=buffer;node.playbackRate.value=Math.max(.6,Math.min(2,Number(speed)||1));gain.gain.value=Math.min(1,Math.max(0,Number(volume)||0));node.connect(gain);gain.connect(context.destination);
-   await new Promise((resolve,reject)=>{let ended=false;const finish=()=>{if(ended)return;ended=true;release=null;node.onended=null;try{node.disconnect();gain.disconnect()}catch{}source=null;resolve()};release=finish;node.onended=finish;try{node.start();begin(item,index)}catch(e){finish();reject(e)}});
+   await new Promise((resolve,reject)=>{let ended=false;const finish=()=>{if(ended)return;ended=true;release=null;node.onended=null;try{node.disconnect();gain.disconnect()}catch{}source=null;resolve()};release=finish;node.onended=finish;try{node.start();begin(item,index)}catch(e){if(!ended){ended=true;release=null;node.onended=null;try{node.disconnect();gain.disconnect()}catch{}source=null;reject(e)}}});
   }else{
    const url=URL.createObjectURL(blob),audio=new Audio(url);audioElement=audio;audio.playbackRate=Number(speed)||1;audio.volume=Number(volume)||0;
    const previousChild=child;child=()=>{audio.pause();previousChild?.();};

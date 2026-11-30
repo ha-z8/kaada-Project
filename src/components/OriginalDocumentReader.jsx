@@ -12,7 +12,7 @@ import {translateDocumentSelection} from '../lib/selectionTranslation.js';
 import {documentAccess,loadStudyDocument,publishStudyDocument,isPdfPath,attachStudyPdf} from '../lib/studyDocuments.js';
 import {buildDocumentUnits,documentUnitPlan,documentPartHighlight,pageSpanSelection,unitIntersects,sameDocumentRanges,mergeDocumentRanges,rangeForDocumentText,toggleParagraphSelection,documentUnitKey,recordDocumentProgress,snapWordRanges,changeMarkRanges,normalizedMark,MARK_COLORS,MARK_TYPES,selectionExplanationPlan,pagePlaybackPlan,playbackPage,selectedDocumentUnits,annotationPlayback,annotationId,resolveSelectionTranslations,selectionTranslationKey,documentWordAt,wordPlaybackPlan} from '../lib/documentReader.js';
 import {readOfflineSnapshot,saveOfflineSnapshot,readOfflineDocument,saveOfflineDocument} from '../lib/offlineStore.js';
-import {speakAdaptiveParts as speakParts,pauseSpeech,resumeSpeech,reportUnsuitableVoice,voiceTestText} from '../lib/speech.js';
+import {speakAdaptiveParts as speakParts,pauseSpeech,resumeSpeech,reportUnsuitableVoice,voiceTestText,unlockSpeechAudio} from '../lib/speech.js';
 import 'pdfjs-dist/web/pdf_viewer.css';
 
 const selectionKey=(scope,path)=>'hsa-document-marks:'+scope+':'+path;
@@ -167,7 +167,7 @@ export default function OriginalDocumentReader({lesson,sections=[],userId,isAdmi
  const jumpPage=()=>{const n=playbackPage(pageInput,pdf.numPages,pageNo);setPageInput(String(n));if(n!==pageNo)go(n)};
  const read=(mode,spans=null,single=null,language=track)=>{
   if(!pdf)return;
-  stop();setError('');setNotice('');
+  stop();unlockSpeechAudio();setError('');setNotice('');
   
   const selected=Array.isArray(single)?single:mode==='queue'?(single?[single]:[...queue]):single?[single]:[...marks];
   if((mode==='selection'&&!spans?.length)||(['marks','queue'].includes(mode)&&!selected.length)){setError('حدد النص المراد قراءته أولًا.');return;}
@@ -238,7 +238,7 @@ export default function OriginalDocumentReader({lesson,sections=[],userId,isAdmi
   // A single speech queue for the page avoids repeated synth.cancel() between paragraphs.
   cancelSpeech.current=speakParts(plan.parts,speed,()=>setAudioStarting(false),()=>{
    if(run.current!==j.id)return;completePrevious();advance();
-  },msg=>{if(run.current===j.id){stop();if(/تجهيز الصوت المستقل/.test(msg))showPanel('settings');setError(msg)}},voices,
+  },msg=>{if(run.current===j.id){stop();if(/Noah|صوت إنجليزي متاح|الصوت المستقل/.test(msg))showPanel('settings');setError(msg)}},voices,
    ({index,lang})=>{
     if(run.current!==j.id)return;
     completePrevious();previous=index;const part=plan.parts[index];if(!part)return;

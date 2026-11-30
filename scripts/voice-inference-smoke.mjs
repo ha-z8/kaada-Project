@@ -34,6 +34,19 @@ try{
  browser=await chromium.launch({headless:true});
  context=await browser.newContext();
  const page=await context.newPage();
+ await page.addInitScript(()=>{
+  window.__localPlayback=[];
+  if(typeof AudioBufferSourceNode!=='undefined'){
+   const start=AudioBufferSourceNode.prototype.start;
+   AudioBufferSourceNode.prototype.start=function(...args){
+    const data=this.buffer?.getChannelData(0);let sum=0;
+    if(data)for(const sample of data)sum+=sample*sample;
+    const result={state:this.context.state,duration:this.buffer?.duration||0,rms:data?Math.sqrt(sum/data.length):0,ended:false};
+    const out=start.apply(this,args);window.__localPlayback.push(result);
+    this.addEventListener('ended',()=>{result.ended=true},{once:true});return out;
+   };
+  }
+ });
  await page.goto(origin,{waitUntil:'domcontentloaded',timeout:35000});
  await page.locator('main.page-content').waitFor({timeout:25000});
  await page.evaluate(async()=>{
@@ -96,6 +109,10 @@ try{
   await page.waitForFunction(()=>JSON.parse(localStorage.getItem('hsa-independent-voice-ready-v2')||'{}').en===true,{},{timeout:150000});
   const stored=await page.evaluate(async key=>{const root=await navigator.storage.getDirectory();const dir=await root.getDirectoryHandle('hsa-compat-voices-v1');const file=await (await dir.getFileHandle(key+'.onnx')).getFile();return file.size;},voice.modelKey);
   assert.equal(stored,model.bytes);console.log('PASS English independent voice prepared through actual UI and stored in OPFS');
+  await page.getByRole('button',{name:'تجربة Noah المحلي',exact:true}).click();
+  await page.waitForFunction(()=>window.__localPlayback.some(p=>p.ended&&p.state==='running'&&p.duration>0&&p.rms>.0001),{},{timeout:150000});
+  await page.getByRole('button',{name:'تجربة Noah المحلي',exact:true}).waitFor({timeout:30000});
+  console.log('PASS English local voice actual Web Audio playback from UI');
  }
  const online=await run(false);
  assert.equal(online.header,'RIFF');
@@ -106,6 +123,15 @@ try{
  assert.equal(offline.header,'RIFF');
  assert.ok(offline.size>5000);assert.ok(offline.rms>.0001&&offline.peak>.001,'Silent offline output');
  console.log('PASS offline Piper inference, same voice, WAV bytes='+offline.size);
+ if(language==='en'){
+  await page.reload({waitUntil:'domcontentloaded',timeout:35000});
+  await page.getByRole('button',{name:'مركز الاتصال والمزامنة'}).click({timeout:25000});
+  await page.locator('.offline-voice-details summary').click();
+  await page.getByRole('button',{name:'تجربة Noah المحلي',exact:true}).click();
+  await page.waitForFunction(()=>window.__localPlayback.some(p=>p.ended&&p.state==='running'&&p.duration>0&&p.rms>.0001),{},{timeout:150000});
+  await page.getByRole('button',{name:'تجربة Noah المحلي',exact:true}).waitFor({timeout:30000});
+  console.log('PASS English local voice actual playback after offline reload');
+ }
 }catch(error){
  console.error('VOICE INFERENCE SMOKE FAILED:',error.stack||error);
  process.exitCode=1;
