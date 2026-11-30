@@ -76,7 +76,7 @@ try{
     const audio=d.audio;
     const bytes=await audio.arrayBuffer();
     const header=new TextDecoder().decode(bytes.slice(0,4));
-    resolve({size:bytes.byteLength,header});
+    const view=new DataView(bytes);let sum=0,peak=0;for(let i=44;i+1<bytes.byteLength;i+=2){const sample=view.getInt16(i,true)/32768;sum+=sample*sample;peak=Math.max(peak,Math.abs(sample));}resolve({size:bytes.byteLength,header,rms:Math.sqrt(sum/((bytes.byteLength-44)/2)),peak});
    }catch(error){reject(error)}
   };
   worker.onerror=event=>{
@@ -89,12 +89,12 @@ try{
  }),{url:'/assets/'+workerFile,pack:voice});
  const online=await run(false);
  assert.equal(online.header,'RIFF');
- assert.ok(online.size>5000);
+ assert.ok(online.size>5000);assert.ok(online.rms>.0001&&online.peak>.001,'Silent output');
  console.log('PASS real online Piper inference, WAV bytes='+online.size);
  await context.setOffline(true);
  const offline=await run(true);
  assert.equal(offline.header,'RIFF');
- assert.ok(offline.size>5000);
+ assert.ok(offline.size>5000);assert.ok(offline.rms>.0001&&offline.peak>.001,'Silent offline output');
  console.log('PASS offline Piper inference, same voice, WAV bytes='+offline.size);
 }catch(error){
  console.error('VOICE INFERENCE SMOKE FAILED:',error.stack||error);

@@ -91,7 +91,17 @@ export function resumeSpeech(){
 
 export const ONLINE_VOICE_UNAVAILABLE_EVENT='hsa:online-voice-unavailable';
 const failedOnlineSpeakers=new Set();
-export function retryOnlineVoices(){failedOnlineSpeakers.clear()}
+export function retryOnlineVoices(){failedOnlineSpeakers.clear();blockedIndependent.clear()}
+const blockedIndependent=new Set();
+export function reportUnsuitableVoice(language,id){
+ if(id==='compat:'+language+':independent'){blockedIndependent.add(language);return true;}
+ if(!id||id.startsWith('compat:'))return false;
+ const voices=globalThis.window?.speechSynthesis?.getVoices?.()||[];
+ const matches=voices.filter(v=>v.name===id&&v.lang?.toLowerCase().startsWith(language));
+ for(const v of matches)markFailedVoice(v);
+ return matches.length>0;
+}
+export function voiceTestText(language){return language==='ar'?'تُساعِدُ بُحوثُ العَمَلِيّاتِ على اتِّخاذِ القَراراتِ. النَّموذجُ الرِّياضِيُّ يُحَدِّدُ الحَلَّ الأَمْثَلَ. النَّتيجةُ خمسةٌ وعشرون.':'Operations research helps us make informed decisions. The objective function identifies the optimal solution. The result is twenty-five.';}
 const realVoiceId=v=>String(v?.voiceURI||'').trim().toLowerCase()
  ||(String(v?.name||'').trim().toLowerCase()+'|'+String(v?.lang||'').toLowerCase());
 function markFailedVoice(voice){
@@ -149,7 +159,8 @@ export function speakParts(parts, speed = 1, onStart, onDone, onError, preferred
     return ()=>{};
   }
   const allowLocal=options.allowLocal===true;
-  const missing = [...new Set(queue.map(p=>p.lang))].filter(lang=>!selectVoice(synth,lang,preferredVoices,allowLocal));
+  const pick=lang=>{const exact=options.exactVoice;if(!exact)return selectVoice(synth,lang,preferredVoices,allowLocal);return synth.getVoices().find(v=>realVoiceId(v)===realVoiceId(exact)&&v.lang?.toLowerCase().startsWith(lang.slice(0,2))&&!failedOnlineSpeakers.has(realVoiceId(v))&&(allowLocal||v.localService===false))||null;};
+  const missing = [...new Set(queue.map(p=>p.lang))].filter(lang=>!pick(lang));
   // Never claim success while the browser has not provided its voice catalogue.
   if(!allowLocal&&getAvailableVoices().length===0){
     onError?.('لا توجد أصوات سحابية متاحة حاليًا في هذا المتصفح. تأكد من اتصال الإنترنت أو استخدم متصفحًا يتيح أصواتًا متصلة.');
@@ -162,14 +173,14 @@ export function speakParts(parts, speed = 1, onStart, onDone, onError, preferred
     return ()=>{};
   }
   const languages=[...new Set(queue.map(item=>item.lang))];
-  const speakers=languages.map(lang=>selectVoice(synth,lang,preferredVoices,allowLocal));
+  const speakers=languages.map(pick);
   // All permitted speakers have localService === false: no OS/offline fallback.
   const networkVoice=speakers.some(voice=>voice?.localService!==true);
   if(!options.skipCancel)synth.cancel();
   let index=0, cancelled=false, started=false, completed=false;
   const lostConnection=()=>{if(networkVoice)fail(OFFLINE_VOICE_MESSAGE)};
-  let currentUtterance=null,startTimer=null;
-  const cleanup=()=>{window.removeEventListener?.('offline',lostConnection);if(startTimer!==null){clearTimeout(startTimer);startTimer=null;}if(currentUtterance){currentUtterance.onstart=null;currentUtterance.onend=null;currentUtterance.onerror=null;currentUtterance.onboundary=null;}currentUtterance=null;};
+  let currentUtterance=null,startTimer=null,endTimer=null;
+  const cleanup=()=>{window.removeEventListener?.('offline',lostConnection);if(startTimer!==null){clearTimeout(startTimer);startTimer=null;}if(endTimer!==null){clearInterval(endTimer);endTimer=null;}if(currentUtterance){currentUtterance.onstart=null;currentUtterance.onend=null;currentUtterance.onerror=null;currentUtterance.onboundary=null;}currentUtterance=null;};
   const fail=msg=>{
     if(cancelled||completed)return;
     completed=true;cancelled=true;cleanup();synth.cancel();onError?.(msg);
@@ -182,9 +193,9 @@ export function speakParts(parts, speed = 1, onStart, onDone, onError, preferred
     if(index>=queue.length){completed=true;cleanup();onDone?.();return;}
     const chunkIndex=index;
     const {text,lang}=queue[index++];
-    const u=new SpeechSynthesisUtterance(text);currentUtterance=u;
+    const u=new SpeechSynthesisUtterance(cleanVoiceText(text));currentUtterance=u;
     u.lang=lang;u.rate=Number(speed)||1;u.pitch=1;u.volume=Math.min(1,Math.max(0,Number(volume)||0));
-    const voice=selectVoice(synth,lang,preferredVoices,allowLocal);
+    const voice=pick(lang);
     if(!voice){
       fail('الصوت السحابي المختار لم يعد متاحًا. اختر صوتًا آخر من القائمة.');
       return;
@@ -202,16 +213,20 @@ export function speakParts(parts, speed = 1, onStart, onDone, onError, preferred
       fail('لم يبدأ هذا الصوت السحابي في الوقت المتوقع. أزلناه من قائمة الأصوات لهذه الجلسة؛ جرّب صوتًا آخر.');
     },18000);
     const clearStartTimeout=()=>{clearTimeout(startTimeout);if(startTimer===startTimeout)startTimer=null;};
+    const clearEndTimer=()=>{if(endTimer!==null){clearInterval(endTimer);endTimer=null;}};
+    let elapsed=0,lastTick=Date.now(),lastBoundary=-1;
+    const timeoutMs=Math.max(30000,text.length*220/Math.max(.6,Number(speed)||1)+12000);
+    const watchEnd=()=>{lastTick=Date.now();endTimer=setInterval(()=>{const now=Date.now();if(!synth.paused)elapsed+=now-lastTick;lastTick=now;if(elapsed>=timeoutMs){markFailedVoice(voice);fail('توقف الصوت دون إكمال المقطع. جرّب صوتًا آخر؛ لم تُتخطَّ الكلمات المتبقية.');}},1000);};
     u.onstart=()=>{
-      clearStartTimeout();utteranceStarted=true;
+      clearStartTimeout();if(utteranceStarted)return;utteranceStarted=true;watchEnd();
       if(cancelled)return;
       if(offlineNow()&&voice.localService!==true){fail(OFFLINE_VOICE_MESSAGE);return;}
       onChunk?.({lang,text,index:chunkIndex,total:queue.length});
       if(!started){started=true;onStart?.()}
     };
-    u.onboundary=e=>{if(!cancelled&&utteranceStarted&&Number.isInteger(e.charIndex))onBoundary?.({index:chunkIndex,charIndex:e.charIndex,charLength:e.charLength||0,name:e.name});};
+    u.onboundary=e=>{if(!cancelled&&utteranceStarted&&Number.isInteger(e.charIndex)&&e.charIndex>=0&&e.charIndex<=text.length){if(e.charIndex>lastBoundary){lastBoundary=e.charIndex;elapsed=0;lastTick=Date.now();}onBoundary?.({index:chunkIndex,charIndex:e.charIndex,charLength:e.charLength||0,name:e.name});}};
     u.onend=()=>{
-      clearStartTimeout();
+      clearStartTimeout();clearEndTimer();
       if(cancelled)return;
       if(!utteranceStarted){
        markFailedVoice(voice);
@@ -221,10 +236,10 @@ export function speakParts(parts, speed = 1, onStart, onDone, onError, preferred
       run();
     };
     u.onerror=e=>{
-      clearStartTimeout();
+      clearStartTimeout();clearEndTimer();
       if(cancelled||completed)return;
       if(['canceled','interrupted'].includes(e.error)){fail('توقف الصوت قبل اكتمال القراءة. اضغط تشغيل للمتابعة.');return;}
-      if(['voice-unavailable','language-unavailable','synthesis-failed'].includes(e.error))
+      if(['voice-unavailable','language-unavailable','synthesis-failed','synthesis-unavailable','audio-busy','audio-hardware','network'].includes(e.error))
        markFailedVoice(voice);
       fail(offlineNow()?OFFLINE_VOICE_MESSAGE:
        ['voice-unavailable','language-unavailable','synthesis-failed'].includes(e.error)
@@ -249,7 +264,7 @@ export function compatibleNativeVoices(voices,language,preferred=''){
   if(/(?:^|\W)(?:saba|sabah|سبا|صبا)(?:$|\W)/i.test(v.name))return false;
   const id=realVoiceId(v);if(seen.has(id))return false;seen.add(id);return true;
  });
- const rank=v=>(v.name===preferred?10000:0)+(v.localService===false?500:0)+(/natural|neural|enhanced|premium/i.test(v.name)?100:0)+((language==='ar'?/^ar-SA/i:/^en-GB/i).test(v.lang)?30:0)+(v.default?5:0)-(/robot|espeak|legacy/i.test(v.name)?200:0);
+ const rank=v=>(v.name===preferred?10000:0)+(v.localService===false?500:0)+(/natural|neural|enhanced|premium/i.test(v.name)?200:0)+((language==='ar'?/^ar-SA/i:/^en-GB/i).test(v.lang)?30:0)+(v.default?5:0)-(/robot|espeak|legacy/i.test(v.name)?200:0);
  return list.sort((a,b)=>rank(b)-rank(a));
 }
 export const PREPARED_VOICE_EVENT='hsa:prepared-voice-change';
@@ -280,11 +295,11 @@ function fallbackNotice(language,method){
  * Heavy models are loaded only when the user asks to prepare them. */
 export function speakAdaptiveParts(parts,speed=1,onStart,onDone,onError,preferred={},onChunk,volume=1,onBoundary,options={}){
  stopSpeech();
- const queue=(parts||[]).flatMap(({lang,text},partIndex)=>{let cursor=0;return languageRuns(text,lang).flatMap(run=>{let pos=0;return chunkText(run.text,125).map(chunk=>{const at=run.text.indexOf(chunk,pos);pos=Math.max(pos,at+chunk.length);return {lang:run.lang,text:chunk,partIndex,offset:run.offset+Math.max(0,at),originalLang:lang,originalText:text}})})});
+ const queue=(parts||[]).flatMap(({lang,text},partIndex)=>languageRuns(text,lang).flatMap(run=>{let pos=0;return chunkText(run.text,95).map(chunk=>{const at=run.text.indexOf(chunk,pos);pos=Math.max(pos,at+chunk.length);return {lang:run.lang,text:chunk,partIndex,offset:run.offset+Math.max(0,at),originalLang:lang,originalText:text}})}));
  if(!queue.length){onError?.('لا يوجد نص جاهز للاستماع.');return ()=>{};}
  if(typeof window==='undefined'){onError?.('الاستماع غير متاح في هذا الجهاز.');return ()=>{};}
  let cancelled=false,paused=false,started=false,release=null,waitResume=null,child=null,engine=null,context=sharedAudioContext,source=null,audioElement=null;
- const announced=new Set();
+ const announced=new Set(),rejected=new Set();
  const announce=(lang,method)=>{const key=lang+':'+method;if(!announced.has(key)){announced.add(key);fallbackNotice(lang,method)}};
  // Open Web Audio synchronously during the actual play gesture when it may
  // be needed. No model download or inference occurs here.
@@ -300,11 +315,12 @@ export function speakAdaptiveParts(parts,speed=1,onStart,onDone,onError,preferre
   let began=false,settled=false;
   const finish=ok=>{if(settled)return;settled=true;release=null;resolve({ok,began});};
   release=()=>finish(false);
-  child=speakParts([item],speed,()=>{began=true;begin(item,index)},()=>finish(true),()=>finish(false),{[item.lang.slice(0,2)]:voice.name},undefined,volume,event=>{if(!cancelled)onBoundary?.({...event,index:item.partIndex,charIndex:event.charIndex+item.offset})},{allowLocal:voice.localService!==false,skipCancel:true});
+  child=speakParts([item],speed,()=>{began=true;begin(item,index)},()=>finish(true),()=>finish(false),{[item.lang.slice(0,2)]:voice.name},undefined,volume,event=>{if(!cancelled)onBoundary?.({...event,index:item.partIndex,charIndex:event.charIndex+item.offset})},{allowLocal:voice.localService!==false,skipCancel:true,exactVoice:voice});
  });
  const playIndependent=async(item,index,language)=>{
   const missing=()=>Error('لا يوجد صوت '+(language==='ar'?'عربي':'إنجليزي')+' متاح. من إعدادات الاستماع اختر «تجهيز الصوت المستقل» مرة واحدة.');
   if(!readPreparedVoiceFlags()[language])throw missing();
+  if(blockedIndependent.has(language))throw Error('استُبعد هذا الصوت لعدم وضوح نطقه. حدّث قائمة الأصوات لإعادة تجربته.');
   engine=await import('./offlineVoice.js');
   const id=INDEPENDENT_VOICE_IDS[language];
   const ready=await engine.storedIndependentVoiceReady(id);
@@ -332,7 +348,7 @@ export function speakAdaptiveParts(parts,speed=1,onStart,onDone,onError,preferre
    if(paused)await wait();if(cancelled)return;
    const item=queue[index],language=item.lang.slice(0,2),preferredId=preferred[language]||'';
    if(!INDEPENDENT_VOICE_IDS[language])throw Error('لغة القراءة غير مدعومة.');
-   const native=typeof SpeechSynthesisUtterance!=='undefined'?compatibleNativeVoices(window.speechSynthesis?.getVoices?.(),language,preferredId).filter(v=>!offlineNow()||v.localService===true):[];
+   const native=typeof SpeechSynthesisUtterance!=='undefined'?compatibleNativeVoices(window.speechSynthesis?.getVoices?.(),language,preferredId).filter(v=>(!offlineNow()||v.localService===true)&&!rejected.has(realVoiceId(v))):[];
    let played=false;
    if(!preferredId.startsWith('piper:')&&!preferredId.endsWith(':independent')){
     for(const voice of native.slice(0,4)){
@@ -340,11 +356,11 @@ export function speakAdaptiveParts(parts,speed=1,onStart,onDone,onError,preferre
      if(options.strictPreview&&preferredId&&!preferredId.startsWith('compat:')&&voice.name!==preferredId)continue;
      const result=await playNative(item,index,voice);if(cancelled)return;
      if(result.ok){played=true;if(voice.localService===true||preferredId&&!preferredId.startsWith('compat:')&&preferredId!==voice.name)announce(language,'native');break;}
-     child?.();child=null;
+     rejected.add(realVoiceId(voice));child?.();child=null;
      if(result.began)throw Error('توقف الصوت أثناء القراءة. اضغط تشغيل للمحاولة مجددًا.');
     }
    }
-   if(!played){if(options.strictPreview&&preferredId&&!preferredId.startsWith('compat:')&&!preferredId.startsWith('piper:'))throw Error('تعذّر تشغيل الصوت المختار. جرّب الصوت التلقائي.');try{await playIndependent(item,index,language);}catch(error){if(cancelled)return;if(options.strictPreview)throw error;const candidate=native.find(v=>v.localService===true)||native[0];if(!candidate)throw error;const result=await playNative(item,index,candidate);if(!result.ok)throw error;announce(language,'native');}}
+   if(!played){if(options.strictPreview&&preferredId&&!preferredId.startsWith('compat:')&&!preferredId.startsWith('piper:'))throw Error('تعذّر تشغيل الصوت المختار. جرّب الصوت التلقائي.');try{await playIndependent(item,index,language);}catch(error){if(cancelled)return;if(options.strictPreview)throw error;const remaining=native.filter(v=>!rejected.has(realVoiceId(v)));const candidate=remaining.find(v=>v.localService===true)||remaining[0];if(!candidate)throw error;const result=await playNative(item,index,candidate);if(!result.ok)throw error;announce(language,'native');}}
   }
   if(!cancelled){done();onDone?.();}
  };

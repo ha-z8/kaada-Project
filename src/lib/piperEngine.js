@@ -4,7 +4,7 @@
  * Source phonemizer: Mintplex-Labs/piper-tts-web MIT, vendored separately.
  */
 import {createPiperPhonemize} from '../vendor/piperPhonemize.js';
-import {cleanVoiceText,modelPhonemeIds} from './voiceText.js';
+import {cleanVoiceText,modelPhonemeIds,validateVoiceWaveform} from './voiceText.js';
 
 let ortPromise;
 let current=null;
@@ -105,5 +105,7 @@ export async function synthesizePiper(text,modelKey,modelBlob,config,speakerId=0
  const results=await session.run(feeds);
  const tensor=results.output||results[session.outputNames[0]];
  if(!tensor?.data?.length)throw Error('النموذج لم يُنتج مقطعًا صوتيًا.');
- return toWav(tensor.data,Number(config.audio?.sample_rate||22050));
+ const rate=Number(config.audio?.sample_rate||22050);
+ validateVoiceWaveform(tensor.data,rate);
+ return toWav(tensor.data,rate);
 }

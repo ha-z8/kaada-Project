@@ -22,3 +22,14 @@ test('prepared independent speakers appear separately from the original remote n
 import {languageRuns,modelPhonemeIds,cleanVoiceText} from '../src/lib/voiceText.js';
 test('phonemes follow the actual trained model mapping, not generic IDs',()=>{assert.deepEqual(modelPhonemeIds(['a','b'],{phoneme_id_map:{'^':[1],'_':[0],'$':[2],a:[74],b:[53]}}),[1n,0n,74n,0n,53n,0n,2n]);assert.equal(cleanVoiceText('ع\u200fربي'), 'عربي');});
 test('Arabic and English words are not sent to the wrong language',()=>{assert.deepEqual(languageRuns('شرح PDF باللغة العربية','ar-SA').map(x=>[x.lang,x.text.trim()]),[['ar-SA','شرح'],['en-US','PDF'],['ar-SA','باللغة العربية']]);});
+
+import {validateVoiceWaveform} from '../src/lib/voiceText.js';
+test('Arabic diacritics remain in the same language run',()=>{const runs=languageRuns('تُساعِدُ البُحوثُ PDF في الفَهْمِ','ar-SA');assert.deepEqual(runs.map(r=>r.lang),['ar-SA','en-US','ar-SA']);assert.equal(runs.map(r=>r.text).join(''),'تُساعِدُ البُحوثُ PDF في الفَهْمِ');});
+test('neural output rejects silent or nonfinite waveforms',()=>{assert.throws(()=>validateVoiceWaveform(new Float32Array(22050),22050),/صامت/);assert.throws(()=>validateVoiceWaveform(new Float32Array(22050).fill(NaN),22050),/غير صالح/);const sound=Float32Array.from({length:22050},(_,i)=>.15*Math.sin(i*.1));assert.ok(validateVoiceWaveform(sound,22050).rms>.01);});
+test('provider fallback preserves exact voice URI even for duplicate names',async()=>{
+ const old=globalThis.window,oldU=globalThis.SpeechSynthesisUtterance;
+ const voices=[{name:'Arabic',lang:'ar-SA',voiceURI:'one',localService:false},{name:'Arabic',lang:'ar-AE',voiceURI:'two',localService:false}];const seen=[];
+ globalThis.SpeechSynthesisUtterance=class{constructor(text){this.text=text}};
+ globalThis.window={speechSynthesis:{getVoices:()=>voices,cancel(){},speak(u){seen.push(u.voice.voiceURI);queueMicrotask(()=>{if(u.voice.voiceURI==='one')u.onerror?.({error:'synthesis-failed'});else{u.onstart?.();u.onend?.();}});}},addEventListener(){},removeEventListener(){},dispatchEvent(){}};
+ try{await new Promise((resolve,reject)=>speakAdaptiveParts([{lang:'ar-SA',text:'مرحبا'}],1,()=>{},resolve,e=>reject(Error(e))));assert.deepEqual(seen,['one','two']);}finally{retryOnlineVoices();if(old===undefined)delete globalThis.window;else globalThis.window=old;if(oldU===undefined)delete globalThis.SpeechSynthesisUtterance;else globalThis.SpeechSynthesisUtterance=oldU;}
+});
