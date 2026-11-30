@@ -144,11 +144,12 @@ export default function StudyAudioPanel({
      <SettingsGroup title="الأصوات العربية · متصلة" subtitle="تتطلب الإنترنت" icon={Mic2}><VoiceSelection language="ar" groups={arVoices} selected={selectedArVoice} onSelect={onArabicVoiceChange} onPreview={onPreviewVoice} previewing={previewingVoice}/></SettingsGroup>
      <SettingsGroup title="الأصوات الإنجليزية · متصلة" subtitle="تتطلب الإنترنت" icon={Mic2}><VoiceSelection language="en" groups={enVoices} selected={selectedEnVoice} onSelect={onEnglishVoiceChange} onPreview={onPreviewVoice} previewing={previewingVoice}/></SettingsGroup>
      <SettingsGroup title="تحديث الأصوات المتصلة" subtitle="بحسب الجهاز والمتصفح" icon={RotateCcw}>
+       <p className="player-hint">تختلف الأصوات المتاحة باختلاف الجهاز والمتصفح.</p>
        <button type="button" className="outline-btn" onClick={onRefreshVoices}>
         <RotateCcw size={15}/> تحديث قائمة الأصوات المتصلة
        </button>
       </SettingsGroup>
-      <SettingsGroup title="الأصوات المحلية · دون إنترنت" subtitle="كريم · Noah" icon={Download}><VoiceCompatibilitySetup selected={{ar:selectedArVoice,en:selectedEnVoice}} onBeforePreview={onStop} disabled={playing||paused} onPrepared={(lang,id)=>lang==='ar'?onArabicVoiceChange(id):onEnglishVoiceChange(id)}/></SettingsGroup>
+      <SettingsGroup title="الأصوات المحلية · دون إنترنت" subtitle="كريم · Noah" icon={Download}><VoiceCompatibilitySetup selected={{ar:selectedArVoice,en:selectedEnVoice}} onPreview={onPreviewVoice} previewing={previewingVoice} disabled={playing||paused} onPrepared={(lang,id)=>lang==='ar'?onArabicVoiceChange(id):onEnglishVoiceChange(id)}/></SettingsGroup>
       <SettingsGroup title="إعدادات التشغيل" subtitle={'السرعة '+speed+'× · '+(continueListening?'تلقائي':'مقطع واحد')} icon={Settings2}>
        <div className="modern-settings-line"><span>سرعة القراءة</span><div className="modern-speed-pills">
          {SPEEDS.map(value=><button key={value} type="button" className={speed===value?'selected':''} onClick={()=>onSpeedChange(value)}>{value}×</button>)}
