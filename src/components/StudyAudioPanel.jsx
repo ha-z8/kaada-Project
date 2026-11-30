@@ -1,6 +1,7 @@
-import { BookOpen,BookText,Headphones,Info,Languages,Pause,Volume2,Play,Square,SkipForward,SkipBack,ChevronDown,Check,Settings2,HeadphoneOff,RotateCcw,Mic2,Volume1 } from 'lucide-react';
+import { BookOpen,BookText,Headphones,Info,Languages,Pause,Volume2,Play,Square,SkipForward,SkipBack,ChevronDown,Check,Settings2,HeadphoneOff,RotateCcw,Mic2,Volume1,Download } from 'lucide-react';
 import {useNotice} from '../lib/notifications.js';
 import VoiceCompatibilitySetup from './VoiceCompatibilitySetup.jsx';
+import StudySettingsGroup from './StudySettingsGroup.jsx';
 import { speechParts } from '../lib/speech.js';
 import {VOICE_NAMES,voiceCompatibility} from '../lib/systemVoices.js';
 const LANGUAGES=[
@@ -9,12 +10,7 @@ const LANGUAGES=[
  {id:'ar',label:'العربية فقط',detail:'استمع إلى النص العربي وحده'},
 ];
 const SPEEDS=[.85,1,1.15,1.3,1.5];
-function SettingsGroup({title,subtitle,icon:Icon,children,initiallyOpen=false,className=''}) {
- return <details className={'study-accordion '+className} defaultOpen={initiallyOpen}>
-  <summary><span className="study-acc-icon"><Icon size={17}/></span><span className="study-acc-label"><strong>{title}</strong>{subtitle&&<small>{subtitle}</small>}</span><ChevronDown size={17} className="study-acc-chevron"/></summary>
-  <div className="study-acc-content">{children}</div>
- </details>;
-}
+function SettingsGroup({title,subtitle,icon,children,initiallyOpen=false,className=''}){return <StudySettingsGroup title={title} summary={subtitle} icon={icon} initiallyOpen={initiallyOpen} className={className}>{children}</StudySettingsGroup>}
 function VoiceSelection({language,groups,selected,onSelect,onPreview,previewing}){
  const arabic=language==='ar';
  const title=arabic?'الأصوات العربية':'الأصوات الإنجليزية';
@@ -73,7 +69,7 @@ function VoiceSelection({language,groups,selected,onSelect,onPreview,previewing}
    </section>
   )}
 
-  <VoiceCompatibilitySetup languages={[language]} onPrepared={(_,id)=>onSelect(id)}/>
+
  </div>;
 }
 export default function StudyAudioPanel({
@@ -145,16 +141,17 @@ export default function StudyAudioPanel({
        </div>
        {track==='mixed'&&<p className="modern-language-hint"><Languages size={15}/> {explanationOnly?'يقرأ الشرح الإنجليزي ثم العربي لنفس المقطع.':'يقرأ الإنجليزي ثم الترجمة العربية لنفس المقطع، بعدها ينتقل للمقطع التالي تلقائيًا.'}</p>}
      </SettingsGroup>
-     <SettingsGroup title="الأصوات" subtitle="اختر صوت القراءة" icon={Mic2} initiallyOpen={false}>
+     <SettingsGroup title="اختيار الأصوات" subtitle="العربية والإنجليزية" icon={Mic2} initiallyOpen={false}>
        <p className="player-hint">تختلف الأصوات المتاحة باختلاف الجهاز والمتصفح.</p>
        <div className="modern-voice-stack">
-        {(track==='mixed'||track==='en')&&<VoiceSelection language="en" groups={enVoices} selected={selectedEnVoice} onSelect={onEnglishVoiceChange} onPreview={onPreviewVoice} previewing={previewingVoice}/>}
-        {(track==='mixed'||track==='ar')&&<VoiceSelection language="ar" groups={arVoices} selected={selectedArVoice} onSelect={onArabicVoiceChange} onPreview={onPreviewVoice} previewing={previewingVoice}/>}
+        {<VoiceSelection language="en" groups={enVoices} selected={selectedEnVoice} onSelect={onEnglishVoiceChange} onPreview={onPreviewVoice} previewing={previewingVoice}/>}
+        {<VoiceSelection language="ar" groups={arVoices} selected={selectedArVoice} onSelect={onArabicVoiceChange} onPreview={onPreviewVoice} previewing={previewingVoice}/>}
        </div>
        <button type="button" className="outline-btn" onClick={onRefreshVoices}>
         <RotateCcw size={15}/> تحديث قائمة الأصوات المتصلة
        </button>
       </SettingsGroup>
+      <SettingsGroup title="الصوت دون إنترنت" subtitle="Noah · الإنجليزية" icon={Download}><VoiceCompatibilitySetup onPrepared={(_,id)=>onEnglishVoiceChange(id)}/></SettingsGroup>
       <SettingsGroup title="إعدادات التشغيل" subtitle={'السرعة '+speed+'× · '+(continueListening?'تلقائي':'مقطع واحد')} icon={Settings2}>
        <div className="modern-settings-line"><span>سرعة القراءة</span><div className="modern-speed-pills">
          {SPEEDS.map(value=><button key={value} type="button" className={speed===value?'selected':''} onClick={()=>onSpeedChange(value)}>{value}×</button>)}

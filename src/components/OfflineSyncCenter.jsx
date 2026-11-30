@@ -1,11 +1,12 @@
 import HsaLoader from './HsaLoader.jsx';
+import StudySettingsGroup from './StudySettingsGroup.jsx';
 import InstallStudyApp from './InstallStudyApp.jsx';
 import VoiceCompatibilitySetup from './VoiceCompatibilitySetup.jsx';
 import LocalTranslationSetup from './LocalTranslationSetup.jsx';
 import {prepareOfflineDocuments} from '../lib/studyDocuments.js';
 import {useNotice} from '../lib/notifications.js';
 import {useEffect,useMemo,useRef,useState} from 'react';
-import {Cloud,CloudOff,RefreshCw,AlertTriangle,CheckCircle2,Download,Database,ChevronDown,ShieldCheck} from 'lucide-react';
+import {Cloud,CloudOff,RefreshCw,AlertTriangle,CheckCircle2,Download,Database,ChevronDown,ShieldCheck,BookOpen,Headphones,Languages,Smartphone,HardDrive} from 'lucide-react';
 import {
  OFFLINE_CHANGE_EVENT,listOfflineEdits,resolveOfflineConflict,
  updateOfflineEdit,readOfflineSnapshot,libraryCacheKey
@@ -154,25 +155,21 @@ export default function OfflineSyncCenter({userId,library,onSynced,onPrepareLibr
    <div className="offline-center-heading"><Database size={19}/>
     <div><strong>مركز العمل دون إنترنت</strong><small>{online?'الاتصال متاح حاليًا':'الموقع يعمل ببيانات الجهاز المحفوظة'}</small></div>
    </div>
-   <p>احفظ المناهج على هذا الجهاز قبل انقطاع الإنترنت.</p><InstallStudyApp/>
-   {storage&&<small className="offline-center-last">
-    المساحة المستخدمة للموقع: {(storage.used/1048576).toFixed(1)} م.ب
-    من {(storage.quota/1048576).toFixed(0)} م.ب متاحة تقريبًا
-   </small>}
    <div className="offline-center-readiness">
-    <span className={shellReady?'ok':'warning'}>{shellReady?'ملفات الموقع جاهزة دون إنترنت':'ملفات الموقع لم تجهز بالكامل بعد'}</span>
-    <span className={hasCatalog?'ok':'warning'}>{hasCatalog?'مكتبة الدروس محفوظة على هذا الجهاز':'مكتبة الدروس لم تُحمّل محليًا بعد'}</span>
+    <div><span className={shellReady?'ok':'warning'}>{shellReady?'واجهة التطبيق جاهزة':'تجهيز واجهة التطبيق'}</span><small>فتح التطبيق دون اتصال</small></div>
+    <div><span className={hasCatalog?'ok':'warning'}>{hasCatalog?'المكتبة محفوظة':'المكتبة غير محفوظة'}</span><small>عناوين المناهج والفقرات</small></div>
    </div>
-   {userId?<div className="offline-center-stats">
+   {userId&&<div className="offline-center-stats">
     <span><b>{pending}</b> بانتظار الإرسال</span>
     <span><b>{problems}</b> تحتاج مراجعة</span>
-   </div>:<p className="offline-center-note"><ShieldCheck size={15}/> المزامنة الإدارية تتطلب حساب مشرف أو عضو تدريس.</p>}
-   <div className="offline-center-actions">
+   </div>}
+   <div className="offline-center-actions"><StudySettingsGroup title="المناهج المحفوظة" summary="تنزيل الكتاب والترجمات والشروح" icon={BookOpen} initiallyOpen>
     <button className="outline-btn" disabled={!online||!!documentProgress||!shellReady} onClick={()=>setConfirmPrepare(v=>!v)}><Download size={15}/> تنزيل المناهج للعمل دون إنترنت</button>
     {confirmPrepare&&<div className="offline-download-confirm"><p>سيتم تنزيل جميع ملفات المناهج المتاحة لحسابك، وقد يستغرق ذلك بحسب الحجم والاتصال.</p><button className="primary-btn" onClick={prepare}>بدء التنزيل</button><button className="outline-btn" onClick={()=>setConfirmPrepare(false)}>إلغاء</button></div>}
     {documentProgress&&<div className="offline-download-progress"><HsaLoader size={22} progress={documentProgress.total?100*documentProgress.done/documentProgress.total:undefined}/><small>{documentProgress.total?documentProgress.done+' / '+documentProgress.total:'جارٍ حفظ المكتبة'}</small><button className="outline-btn" onClick={()=>{cancelPreparation.current=true}}>إيقاف التنزيل</button></div>}
     {lastPreparation&&<small>{lastPreparation.saved} PDF محفوظ · {lastPreparation.noPdf} دون PDF · {lastPreparation.failed} لم يُحفظ</small>}
-    <details className="offline-voice-details"><summary>تجهيز الترجمة والصوت دون إنترنت</summary><VoiceCompatibilitySetup/><LocalTranslationSetup/></details>
+    </StudySettingsGroup><StudySettingsGroup title="الصوت المحلي" summary="Noah · الإنجليزية" icon={Headphones} className="offline-voice-details"><VoiceCompatibilitySetup/></StudySettingsGroup><StudySettingsGroup title="الترجمة المحلية" summary="إنجليزي إلى عربي" icon={Languages}><LocalTranslationSetup/></StudySettingsGroup><StudySettingsGroup title="تثبيت التطبيق" summary="إضافة أيقونة على جهازك" icon={Smartphone}><InstallStudyApp/></StudySettingsGroup>{storage&&<StudySettingsGroup title="مساحة التخزين" summary={(storage.used/1048576).toFixed(0)+' ميجابايت مستخدمة'} icon={HardDrive}><small>المساحة المتاحة للموقع تقديريًا: {Math.round(Math.max(0,storage.quota-storage.used)/1048576)} ميجابايت.</small></StudySettingsGroup>}
+    {userId&&<StudySettingsGroup title="المزامنة والنسخ الاحتياطي" summary={pending?pending+' تعديل معلق':'إدارة التعديلات'} icon={RefreshCw}>
     {userId&&<button type="button" className="outline-btn" disabled={!online||working||!pending}
      onClick={()=>void sync()}>{working?<HsaLoader size={18}/>:<RefreshCw size={15}/>} مزامنة الآن</button>}
     {userId&&recordingPaths.length>0&&<button type="button" className="outline-btn"
@@ -182,9 +179,8 @@ export default function OfflineSyncCenter({userId,library,onSynced,onPrepareLibr
        'تنزيل جميع التسجيلات ('+recordingPaths.length+')'}
     </button>}
     {!!queue.length&&<button type="button" className="outline-btn" onClick={exportQueue}>
-     <Download size={15}/> حفظ نسخة احتياطية</button>}
+     <Download size={15}/> حفظ نسخة احتياطية</button>}</StudySettingsGroup>}
    </div>
-   {feedback&&<p role="status" className="offline-center-feedback">{feedback}</p>}
    {!!queue.length&&<div className="offline-center-queue">
     {queue.map(item=><div key={item.operationId} className="offline-center-operation">
      <strong>{ENTITY_NAMES[item.entity]||item.entity}</strong>
@@ -198,7 +194,7 @@ export default function OfflineSyncCenter({userId,library,onSynced,onPrepareLibr
      </div>}
     </div>)}
    </div>}
-   {!queue.length&&<div className="offline-center-clean"><CheckCircle2 size={17}/> لا توجد تغييرات محلية تنتظر الخادم.</div>}
+   {userId&&!queue.length&&<div className="offline-center-clean"><CheckCircle2 size={17}/> لا توجد تغييرات محلية تنتظر الخادم.</div>}
    {lastSync&&<small className="offline-center-last">آخر فحص: {lastSync.toLocaleTimeString('ar-SA')}</small>}
   </section>}
  </div>;

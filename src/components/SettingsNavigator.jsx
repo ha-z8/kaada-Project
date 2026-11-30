@@ -23,8 +23,8 @@ export default function SettingsNavigator({
  const total=SETTINGS_PANELS.length+(isDeveloper?1:0);
  return <div className="settings-search-nav">
   <div className="settings-search-top"><div>
-   <h2><Search size={20}/> الوصول السريع للإعدادات</h2>
-   <p>كل قسم في قائمة مستقلة؛ افتح اللي تحتاجه فقط، أو ابحث بالكلمة أو اسم الحقل.</p>
+   <h2><Search size={20}/> البحث في الإعدادات</h2>
+   <p>اختر القسم المطلوب أو ابحث باسم الإعداد.</p>
   </div><span className="settings-search-count">{matches.length} من {total} أقسام</span></div>
   <div className="settings-search-input">
    <Search size={19}/>
@@ -53,7 +53,7 @@ export default function SettingsNavigator({
    </button>)}
   </div>
   <div className="settings-accordion-toolbar">
-   <span>اضغط على عنوان القسم لفتحه، وأغلق الأقسام غير المطلوبة.</span>
+   <span>عرض الأقسام</span>
    <div><button type="button" onClick={openAll}>فتح الكل</button>
     <button type="button" onClick={closeAll}>إغلاق الكل</button></div>
   </div>
