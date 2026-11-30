@@ -284,10 +284,9 @@ export async function prepareIndependentVoice(language){
  const id=INDEPENDENT_VOICE_IDS[language];if(!id)throw Error('لغة الصوت غير مدعومة.');
  const engine=await import('./offlineVoice.js');
  if(!engine.canUseOfflineModels())throw Error('هذا الجهاز لا يتيح تجهيز الصوت المستقل. حدّث المتصفح أو استخدم صوت النظام.');
- await engine.installOfflineVoice(id);
- if(!await engine.storedIndependentVoiceReady(id))throw Error('لم يكتمل تجهيز الصوت على هذا الجهاز.');
+ setPrepared(language,false);
  // Do not mark an installed model ready merely because its weights exist.
- try{const sample=await engine.synthesizeOfflineVoice('The objective function identifies the optimal solution.',id);if(!(sample instanceof Blob)||sample.size<5000)throw Error('الصوت الناتج غير مكتمل.');}
+ try{await engine.installOfflineVoice(id);if(!await engine.storedIndependentVoiceReady(id))throw Error('لم يكتمل تجهيز الصوت على هذا الجهاز.');const sample=await engine.synthesizeOfflineVoice('The objective function identifies the optimal solution.',id);if(!(sample instanceof Blob)||sample.size<5000)throw Error('الصوت الناتج غير مكتمل.');}
  catch(error){setPrepared(language,false);throw error;}finally{engine.releaseIndependentInference();}
  blockedIndependent.delete(language);setPrepared(language,true);
  return 'compat:'+language+':independent';

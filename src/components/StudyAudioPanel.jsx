@@ -21,7 +21,7 @@ function VoiceSelection({language,groups,selected,onSelect,onPreview,previewing}
  const online=navigator.onLine!==false;
  const genders=[{key:'female',title:'أصوات نسائية'},{key:'male',title:'أصوات رجالية'}];
  const slots=genders.flatMap(({key})=>Array.from({length:3},(_,index)=>({
-  speaker:groups?.[key]?.[index]||null,label:VOICE_NAMES[language][key][index],gender:key,index
+  speaker:groups?.[key]?.[index]||null,label:groups?.[key]?.[index]?.label||VOICE_NAMES[language][key][index],gender:key,index
  }))).filter(v=>v.speaker?.id&&v.speaker.localService===false);
  const available=slots.filter(v=>v.speaker?.id&&v.speaker.localService===false);
  const chosen=available.find(v=>v.speaker.id===selected);

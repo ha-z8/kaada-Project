@@ -87,6 +87,16 @@ try{
    modelKey:pack.modelKey,modelBlob:window.__voiceModel,
    config:window.__voiceConfig,speakerId:pack.speakerId});
  }),{url:'/assets/'+workerFile,pack:voice});
+ if(language==='en'){
+  // Exercise the actual preparation flow, including model download, OPFS writes and synthesis.
+  await page.getByRole('button',{name:'مركز الاتصال والمزامنة'}).click();
+  await page.locator('.offline-voice-details summary').click();
+  await page.getByRole('button',{name:'تجهيز الصوت الإنجليزي',exact:true}).click();
+  await page.getByRole('button',{name:'تأكيد التنزيل',exact:true}).click();
+  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('hsa-independent-voice-ready-v2')||'{}').en===true,{},{timeout:150000});
+  const stored=await page.evaluate(async key=>{const root=await navigator.storage.getDirectory();const dir=await root.getDirectoryHandle('hsa-compat-voices-v1');const file=await (await dir.getFileHandle(key+'.onnx')).getFile();return file.size;},voice.modelKey);
+  assert.equal(stored,model.bytes);console.log('PASS English independent voice prepared through actual UI and stored in OPFS');
+ }
  const online=await run(false);
  assert.equal(online.header,'RIFF');
  assert.ok(online.size>5000);assert.ok(online.rms>.0001&&online.peak>.001,'Silent output');
