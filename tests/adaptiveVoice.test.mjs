@@ -17,7 +17,7 @@ test('mixed playback falls back from unavailable Arabic online voice to Arabic s
  finally{retryOnlineVoices();if(oldWindow===undefined)delete globalThis.window;else globalThis.window=oldWindow;if(oldUtterance===undefined)delete globalThis.SpeechSynthesisUtterance;else globalThis.SpeechSynthesisUtterance=oldUtterance;if(oldNav)Object.defineProperty(globalThis,'navigator',oldNav);else delete globalThis.navigator}
 });
 
-test('prepared independent speakers appear separately from the original remote names',()=>{const groups=compatibleVoiceGroups({female:[],male:[]},'ar',{ar:true});assert.equal(groups.other[1].id,'compat:ar:independent');assert.equal(groups.other[1].independent,true);assert.equal(compatibleVoiceGroups({female:[],male:[]},'en',{ar:true}).other.length,1)});
+test('only one independent English speaker appears, never the retired Arabic speaker',()=>{const ar=compatibleVoiceGroups({female:[],male:[]},'ar',{ar:true,en:true});assert.ok(!ar.other.some(v=>v.independent));const en=compatibleVoiceGroups({female:[],male:[]},'en',{en:true});assert.deepEqual(en.other.filter(v=>v.independent).map(v=>v.id),['compat:en:independent']);});
 
 import {languageRuns,modelPhonemeIds,cleanVoiceText} from '../src/lib/voiceText.js';
 test('phonemes follow the actual trained model mapping, not generic IDs',()=>{assert.deepEqual(modelPhonemeIds(['a','b'],{phoneme_id_map:{'^':[1],'_':[0],'$':[2],a:[74],b:[53]}}),[1n,0n,74n,0n,53n,0n,2n]);assert.equal(cleanVoiceText('ع\u200fربي'), 'عربي');});
@@ -36,3 +36,13 @@ test('provider fallback preserves exact voice URI even for duplicate names',asyn
 
 import {voiceTextWithOffsets} from '../src/lib/voiceText.js';
 test('speech normalization maps stripped bidi marks back to original selection',()=>{const result=voiceTextWithOffsets('ع\u200fربي');assert.equal(result.text,'عربي');assert.deepEqual(result.offsets,[0,2,3,4]);});
+
+import {compactVoiceGroups,speakerFamily} from '../src/lib/systemVoices.js';
+test('shortlist keeps one real male and female per language and never repeats a provider family',()=>{
+ const a={id:'Hamed Natural',providerName:'Microsoft Hamed Online Natural (Arabic Saudi Arabia)',voiceURI:'a',quality:100};
+ const b={id:'Hamed enhanced',providerName:'Microsoft Hamed Enhanced (Arabic Saudi Arabia)',voiceURI:'b',quality:80};
+ assert.equal(speakerFamily(a),speakerFamily(b));
+ const other={id:'Salma',providerName:'Microsoft Salma',voiceURI:'c',quality:90};
+ const g=compactVoiceGroups({male:[a,b],female:[other],other:[a]});assert.deepEqual(g.male,[a]);assert.deepEqual(g.female,[other]);assert.deepEqual(g.other,[]);
+ const mixed=compatibleVoiceGroups({male:[a,b],female:[other]},'en',{en:true});assert.equal(mixed.other.filter(v=>v.compatibility).length,1);assert.ok(!mixed.other.some(v=>v.id==='compat:en'));
+});

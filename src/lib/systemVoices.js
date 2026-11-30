@@ -157,3 +157,29 @@ export function voiceCompatibility(voice,nav){
  const device=voiceDeviceContext(nav);
  return voice?.id?device.label:'غير متاح في '+device.label;
 }
+
+/** Conservative speaker family key: group quality/region variants of the
+ * same named speaker, not different speakers from one provider. */
+export function speakerFamily(voice){
+ const name=String(voice?.providerName||voice?.name||voice?.id||'').normalize('NFKC').toLowerCase()
+ .replace(/\([^)]*\)|\[[^\]]*\]/g,' ')
+ .replace(/\b(?:online|natural|neural|enhanced|premium|compact|standard|desktop|high quality|multilingual|expressive|hd|v[0-9]+)\b/gi,' ')
+ .replace(/\b(?:en|ar)[-_](?:[a-z]{2})\b/gi,' ')
+ .replace(/\b(?:english|arabic|united kingdom|united states|saudi arabia|uk|us|saudi)\b/gi,' ')
+ .replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+ return name||String(voice?.voiceURI||voice?.id||'').toLowerCase();
+}
+export function compactVoiceGroups(groups,limit=1){
+ const result={female:[],male:[],other:[]},seen=new Set(),uris=new Set(),ids=new Set();
+ for(const gender of ['female','male','other']){
+  for(const v of (groups?.[gender]||[]).filter(Boolean).sort((a,b)=>(b.quality||0)-(a.quality||0))){
+   if(result[gender].length>=limit)break;
+   const key=speakerFamily(v),uri=String(v.voiceURI||'').toLowerCase(),id=String(v.id||'').toLowerCase();
+   if(!id||seen.has(key)||ids.has(id)||(uri&&uris.has(uri)))continue;
+   seen.add(key);ids.add(id);if(uri)uris.add(uri);result[gender].push(v);
+  }
+ }
+ // Unknown-gender provider voices are useful when no classified speaker exists.
+ if(result.female.length||result.male.length)result.other=[];
+ return result;
+}

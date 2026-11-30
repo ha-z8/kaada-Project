@@ -25,12 +25,12 @@ function VoiceSelection({language,groups,selected,onSelect,onPreview,previewing}
  }))).filter(v=>v.speaker?.id&&v.speaker.localService===false);
  const available=slots.filter(v=>v.speaker?.id&&v.speaker.localService===false);
  const chosen=available.find(v=>v.speaker.id===selected);
- const compatible=(groups?.other||[]).filter(v=>v.compatibility);
- useNotice(available.length<6?'بعض الأصوات غير متاحة على جهازك':'','info');
+ const compatible=(groups?.other||[]).filter(v=>v.compatibility||v.localService===false);
+ useNotice(!available.length&&!(groups?.other||[]).some(v=>v.localService===false)?'بعض الأصوات غير متاحة على جهازك':'','info');
  return <div className={'voice-lang-block '+(arabic?'voice-lang-ar':'voice-lang-en')} dir="rtl">
   <div className="voice-lang-title">
    <strong>{title}</strong>
-   <small>{available.length} أصوات متصلة</small>
+   <small>{available.length+compatible.filter(v=>v.localService===false).length} أصوات متصلة</small>
   </div>
   {compatible.map(auto=><div key={auto.id} className="compat-voice-choice"><button className="outline-btn" aria-pressed={selected===auto.id} onClick={()=>onSelect(auto.id)}>{auto.label}</button><button className="outline-btn" onClick={()=>onPreview(language,auto.id)}><Play size={14}/> تجربة</button></div>)}
   {chosen&&<div className="voice-current-summary" aria-live="polite">

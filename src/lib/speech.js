@@ -1,4 +1,4 @@
-import {onlineSpeechVoices,voiceQualityScore} from './systemVoices.js';
+import {onlineSpeechVoices,voiceQualityScore,compactVoiceGroups,groupedSystemVoices} from './systemVoices.js';
 import {languageRuns,cleanVoiceText,voiceTextWithOffsets} from './voiceText.js';
 /** Script-aware reading helpers. No automatic translation is implied. */
 export function sourceLanguage(text = '') {
@@ -269,20 +269,27 @@ export function compatibleNativeVoices(voices,language,preferred=''){
  return list.sort((a,b)=>rank(b)-rank(a));
 }
 export const PREPARED_VOICE_EVENT='hsa:prepared-voice-change';
-const PREPARED_KEY='hsa-independent-voice-ready-v1';
-export function readPreparedVoiceFlags(){try{const saved=JSON.parse(globalThis.localStorage?.getItem(PREPARED_KEY)||'{}');return {ar:saved.ar===true,en:saved.en===true}}catch{return {ar:false,en:false}}}
+const PREPARED_KEY='hsa-independent-voice-ready-v2';
+export function readPreparedVoiceFlags(){try{const saved=JSON.parse(globalThis.localStorage?.getItem(PREPARED_KEY)||'{}');return {ar:false,en:saved.en===true}}catch{return {ar:false,en:false}}}
 function setPrepared(language,ready){try{localStorage.setItem(PREPARED_KEY,JSON.stringify({...readPreparedVoiceFlags(),[language]:ready}));}catch{}try{window.dispatchEvent(new Event(PREPARED_VOICE_EVENT))}catch{}}
 export function compatibleVoiceGroups(groups,language,prepared={}){
- const independent=prepared[language]?[{...COMPATIBILITY_VOICES[language],id:'compat:'+language+':independent',label:language==='ar'?'ريم — صوت مستقل':'Noah — independent',independent:true}]:[];
- return {...groups,other:[COMPATIBILITY_VOICES[language],...independent,...(groups.other||[])]};
+ const curated=compactVoiceGroups(groups);
+ if(!curated.female.length&&!curated.male.length&&!curated.other.length){const unknown=groupedSystemVoices(getAvailableVoices(),language).other;curated.other=compactVoiceGroups({other:unknown}).other;}
+ const independent=language==='en'&&prepared.en&&!blockedIndependent.has('en')?[{...COMPATIBILITY_VOICES.en,id:'compat:en:independent',label:'Noah — محلي',independent:true}]:[];
+ const hasRemote=curated.female.length||curated.male.length||curated.other.length;
+ return {...curated,other:[...curated.other,...(!hasRemote?[COMPATIBILITY_VOICES[language]]:[]),...independent]};
 }
 export async function prepareIndependentVoice(language){
+ if(language!=='en')throw Error('الصوت المستقل المتاح حاليًا هو الإنجليزي فقط.');
  const id=INDEPENDENT_VOICE_IDS[language];if(!id)throw Error('لغة الصوت غير مدعومة.');
  const engine=await import('./offlineVoice.js');
  if(!engine.canUseOfflineModels())throw Error('هذا الجهاز لا يتيح تجهيز الصوت المستقل. حدّث المتصفح أو استخدم صوت النظام.');
  await engine.installOfflineVoice(id);
  if(!await engine.storedIndependentVoiceReady(id))throw Error('لم يكتمل تجهيز الصوت على هذا الجهاز.');
- setPrepared(language,true);
+ // Do not mark an installed model ready merely because its weights exist.
+ try{const sample=await engine.synthesizeOfflineVoice('The objective function identifies the optimal solution.',id);if(!(sample instanceof Blob)||sample.size<5000)throw Error('الصوت الناتج غير مكتمل.');}
+ catch(error){setPrepared(language,false);throw error;}finally{engine.releaseIndependentInference();}
+ blockedIndependent.delete(language);setPrepared(language,true);
  return 'compat:'+language+':independent';
 }
 let sharedAudioContext=null;
@@ -319,7 +326,8 @@ export function speakAdaptiveParts(parts,speed=1,onStart,onDone,onError,preferre
   child=speakParts([item],speed,()=>{began=true;begin(item,index)},()=>finish(true),()=>finish(false),{[item.lang.slice(0,2)]:voice.name},undefined,volume,event=>{if(!cancelled)onBoundary?.({...event,index:item.partIndex,charIndex:event.charIndex+item.offset})},{allowLocal:voice.localService!==false,skipCancel:true,exactVoice:voice});
  });
  const playIndependent=async(item,index,language)=>{
-  const missing=()=>Error('لا يوجد صوت '+(language==='ar'?'عربي':'إنجليزي')+' متاح. من إعدادات الاستماع اختر «تجهيز الصوت المستقل» مرة واحدة.');
+  const missing=()=>Error(language==='ar'?'لا يوجد صوت عربي متوافق حاليًا. اختر صوتًا عربيًا متصلًا أو ثبّت صوتًا عربيًا في نظام جهازك.':'لا يوجد صوت إنجليزي متاح. من إعدادات الاستماع جهّز صوت Noah المحلي مرة واحدة.');
+  if(language!=='en')throw missing();
   if(!readPreparedVoiceFlags()[language])throw missing();
   if(blockedIndependent.has(language))throw Error('استُبعد هذا الصوت لعدم وضوح نطقه. حدّث قائمة الأصوات لإعادة تجربته.');
   engine=await import('./offlineVoice.js');
@@ -361,7 +369,7 @@ export function speakAdaptiveParts(parts,speed=1,onStart,onDone,onError,preferre
      if(result.began)throw Error('توقف الصوت أثناء القراءة. اضغط تشغيل للمحاولة مجددًا.');
     }
    }
-   if(!played){if(options.strictPreview&&preferredId&&!preferredId.startsWith('compat:')&&!preferredId.startsWith('piper:'))throw Error('تعذّر تشغيل الصوت المختار. جرّب الصوت التلقائي.');try{await playIndependent(item,index,language);}catch(error){if(cancelled)return;if(options.strictPreview)throw error;const remaining=native.filter(v=>!rejected.has(realVoiceId(v)));const candidate=remaining.find(v=>v.localService===true)||remaining[0];if(!candidate)throw error;const result=await playNative(item,index,candidate);if(!result.ok)throw error;announce(language,'native');}}
+   if(!played){if(options.strictPreview&&preferredId&&!preferredId.startsWith('compat:')&&!preferredId.startsWith('piper:'))throw Error('تعذّر تشغيل الصوت المختار. جرّب الصوت التلقائي.');try{await playIndependent(item,index,language);}catch(error){if(cancelled)return;if(options.strictPreview||preferredId.endsWith(':independent'))throw error;const remaining=native.filter(v=>!rejected.has(realVoiceId(v)));const candidate=remaining.find(v=>v.localService===true)||remaining[0];if(!candidate)throw error;const result=await playNative(item,index,candidate);if(!result.ok)throw error;announce(language,'native');}}
   }
   if(!cancelled){done();onDone?.();}
  };
