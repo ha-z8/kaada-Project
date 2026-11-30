@@ -1,5 +1,5 @@
 import {onlineSpeechVoices,voiceQualityScore} from './systemVoices.js';
-import {languageRuns,cleanVoiceText} from './voiceText.js';
+import {languageRuns,cleanVoiceText,voiceTextWithOffsets} from './voiceText.js';
 /** Script-aware reading helpers. No automatic translation is implied. */
 export function sourceLanguage(text = '') {
   const arabic = (String(text).match(/[\u0600-\u06FF]/g) || []).length;
@@ -193,7 +193,8 @@ export function speakParts(parts, speed = 1, onStart, onDone, onError, preferred
     if(index>=queue.length){completed=true;cleanup();onDone?.();return;}
     const chunkIndex=index;
     const {text,lang}=queue[index++];
-    const u=new SpeechSynthesisUtterance(cleanVoiceText(text));currentUtterance=u;
+    const prepared=voiceTextWithOffsets(text);
+    const u=new SpeechSynthesisUtterance(prepared.text);currentUtterance=u;
     u.lang=lang;u.rate=Number(speed)||1;u.pitch=1;u.volume=Math.min(1,Math.max(0,Number(volume)||0));
     const voice=pick(lang);
     if(!voice){
@@ -224,7 +225,7 @@ export function speakParts(parts, speed = 1, onStart, onDone, onError, preferred
       onChunk?.({lang,text,index:chunkIndex,total:queue.length});
       if(!started){started=true;onStart?.()}
     };
-    u.onboundary=e=>{if(!cancelled&&utteranceStarted&&Number.isInteger(e.charIndex)&&e.charIndex>=0&&e.charIndex<=text.length){if(e.charIndex>lastBoundary){lastBoundary=e.charIndex;elapsed=0;lastTick=Date.now();}onBoundary?.({index:chunkIndex,charIndex:e.charIndex,charLength:e.charLength||0,name:e.name});}};
+    u.onboundary=e=>{if(!cancelled&&utteranceStarted&&Number.isInteger(e.charIndex)&&e.charIndex>=0&&e.charIndex<=prepared.text.length){if(e.charIndex>lastBoundary){lastBoundary=e.charIndex;elapsed=0;lastTick=Date.now();}onBoundary?.({index:chunkIndex,charIndex:prepared.offsets[e.charIndex]??text.length,charLength:e.charLength?Math.max(0,(prepared.offsets[e.charIndex+e.charLength]??text.length)-(prepared.offsets[e.charIndex]??text.length)):0,name:e.name});}};
     u.onend=()=>{
       clearStartTimeout();clearEndTimer();
       if(cancelled)return;

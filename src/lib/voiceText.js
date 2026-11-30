@@ -32,3 +32,16 @@ export function validateVoiceWaveform(pcm,sampleRate){
  if(clipped/data.length>.08)throw Error('الصوت الناتج مشوّه بسبب ارتفاع الإشارة.');
  return {rms,peak,duration:data.length/sampleRate};
 }
+
+/** Normalize only the spoken copy and retain original UTF-16 offsets for PDF highlights. */
+export function voiceTextWithOffsets(input){
+ const raw=String(input||'');let text='',offsets=[],space=false;
+ for(let i=0;i<raw.length;){
+  const c=String.fromCodePoint(raw.codePointAt(i));
+  const normalized=c.normalize('NFKC').replace(/[\u00ad\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069ـ]/gu,'');
+  for(const value of normalized){if(/\s/u.test(value)){if(!text||space)continue;text+=' ';offsets.push(i);space=true;}else{text+=value;for(let k=0;k<value.length;k++)offsets.push(i);space=false;}}
+  i+=c.length;
+ }
+ if(space){text=text.trimEnd();offsets=offsets.slice(0,text.length);}
+ return {text,offsets};
+}

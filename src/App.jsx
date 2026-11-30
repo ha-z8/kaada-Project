@@ -586,9 +586,7 @@ export default function App() {
     stop();
     const runId=playbackRunRef.current;
     setPreviewingVoice(key);
-    const example=language==='ar'
-      ?'مرحبًا بك في كادا. هنا تبدأ رحلة تعليمية واضحة وسهلة.'
-      :'Welcome to HSA 4 Study. Your next learning journey starts right here.';
+    const example=voiceTestText(language);
     cancelSpeech.current=speakParts([{lang:language==='ar'?'ar-SA':'en-US',text:example}],
       .94,()=>{},()=>{if(runId===playbackRunRef.current)setPreviewingVoice('')},
       message=>{if(runId===playbackRunRef.current){setPreviewingVoice('');setError(message)}},

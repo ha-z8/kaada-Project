@@ -33,3 +33,6 @@ test('provider fallback preserves exact voice URI even for duplicate names',asyn
  globalThis.window={speechSynthesis:{getVoices:()=>voices,cancel(){},speak(u){seen.push(u.voice.voiceURI);queueMicrotask(()=>{if(u.voice.voiceURI==='one')u.onerror?.({error:'synthesis-failed'});else{u.onstart?.();u.onend?.();}});}},addEventListener(){},removeEventListener(){},dispatchEvent(){}};
  try{await new Promise((resolve,reject)=>speakAdaptiveParts([{lang:'ar-SA',text:'مرحبا'}],1,()=>{},resolve,e=>reject(Error(e))));assert.deepEqual(seen,['one','two']);}finally{retryOnlineVoices();if(old===undefined)delete globalThis.window;else globalThis.window=old;if(oldU===undefined)delete globalThis.SpeechSynthesisUtterance;else globalThis.SpeechSynthesisUtterance=oldU;}
 });
+
+import {voiceTextWithOffsets} from '../src/lib/voiceText.js';
+test('speech normalization maps stripped bidi marks back to original selection',()=>{const result=voiceTextWithOffsets('ع\u200fربي');assert.equal(result.text,'عربي');assert.deepEqual(result.offsets,[0,2,3,4]);});
