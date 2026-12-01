@@ -1,21 +1,95 @@
 import {useEffect,useRef,useState} from 'react';
-import {Star,Plus,Trash2,Printer,RefreshCw,Eye,EyeOff,Send,CheckCircle2,ClipboardList,ChevronUp,ChevronDown} from 'lucide-react';
+import {Star,Plus,Trash2,Printer,RefreshCw,Eye,EyeOff,Send,CheckCircle2,ClipboardList,ChevronUp,ChevronDown,MessageSquare,ArrowLeft,ArrowUpRight,ShieldCheck,Heart,Check,LoaderCircle,Sparkles} from 'lucide-react';
 import {supabase} from '../lib/supabase.js';
 import {feedbackReport,fmt,normalizeFeedbackDraft,feedbackPatchMatches,feedbackDraftError} from '../lib/siteFeedback.js';
 const FORM='site_feedback_form',RESP='site_feedback_responses';
 export async function loadFeedbackForm(){const {data,error}=await supabase.from(FORM).select('*').eq('id',1).maybeSingle();if(error)throw error;return data;}
 const date=v=>new Date(v).toLocaleString('ar-SA',{calendar:'gregory',dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Riyadh'});
 const msg=e=>e?.message||'تعذّر إتمام العملية.';
-export function PublicFeedback({form,onRefresh}){
- const [answers,setAnswers]=useState(()=>form.questions.map(()=>({rating:0,note:''}))),[busy,setBusy]=useState(false),[error,setError]=useState(''),[sent,setSent]=useState(false);
- const lock=useRef(false),request=useRef(null),marker='hsa-feedback-sent:'+form.version;
- useEffect(()=>{try{setSent(localStorage.getItem(marker)==='1')}catch{}},[marker]);
- const change=(i,p)=>setAnswers(a=>a.map((v,j)=>i===j?{...v,...p}:v));
- const send=async e=>{e.preventDefault();if(lock.current||sent||answers.some(a=>!a.rating))return;if(navigator.onLine===false){setError('يلزم الاتصال بالإنترنت لإرسال التقييم. لم تُرسل إجاباتك.');return;}
- lock.current=true;setBusy(true);setError('');try{const current=await loadFeedbackForm();if(!current?.published||current.version!==form.version)throw Error('تم تحديث النموذج أو إغلاقه. حدّث النموذج.');request.current||=crypto.randomUUID();const {error:e}=await supabase.from(RESP).insert({id:request.current,form_version:form.version,questions:form.questions,answers:answers.map(a=>({rating:a.rating,note:a.note.trim()}))});if(e)throw e;try{localStorage.setItem(marker,'1')}catch{}setSent(true);}catch(e){setError(msg(e))}finally{lock.current=false;setBusy(false)}};
- return <section className="feedback-page" dir="rtl"><header><span className="eyebrow">شاركنا رأيك</span><h1>{form.title}</h1><p>{form.description}</p></header>{sent?<div className="feedback-card feedback-thanks" role="status"><CheckCircle2 size={40}/><h2>شكرًا لمشاركتك</h2><p>تم تسجيل تقييمك لهذا النموذج على هذا الجهاز.</p></div>:<form onSubmit={send} className="feedback-form"><p>اختر من نجمة واحدة (غير راضٍ جدًا) إلى خمس نجوم (راضٍ جدًا). الملاحظات اختيارية. لا نطلب اسمك أو بريدك؛ تجنّب كتابة بيانات شخصية.</p>
- {form.questions.map((q,i)=><fieldset key={i} className="feedback-card" disabled={busy}><legend>{i+1}. {q}</legend><div className="feedback-stars" role="radiogroup" aria-label={q}>{[1,2,3,4,5].map(n=><label key={n} className={'feedback-star '+(answers[i].rating>=n?'filled':'')}><input type="radio" name={'rating-'+i} value={n} checked={answers[i].rating===n} onChange={()=>change(i,{rating:n})} required aria-label={n+' من خمس نجوم'}/><Star size={29} fill={answers[i].rating>=n?'currentColor':'none'}/></label>)}<strong aria-live="polite">{answers[i].rating||'—'} / 5</strong></div><label className="feedback-label">ملاحظات إضافية (اختياري)<textarea maxLength={1500} rows={3} value={answers[i].note} onChange={e=>change(i,{note:e.target.value})} placeholder="اكتب ملاحظاتك أو مقترحاتك…"/></label></fieldset>)}
- {error&&<p className="feedback-error" role="alert">{error} <button type="button" className="outline-btn" onClick={onRefresh}>تحديث النموذج</button></p>}<div className="feedback-tools"><small>{answers.filter(a=>a.rating>0).length} من {answers.length} سؤالًا</small><button className="primary-btn" disabled={busy||answers.some(a=>!a.rating)}><Send size={17}/>{busy?'جارٍ الإرسال…':'إرسال التقييم'}</button></div></form>}</section>;
+const RATING_LABELS=['لم يتم التقييم','غير راضٍ جدًا','غير راضٍ','محايد','راضٍ','راضٍ جدًا'];
+function readSent(marker){try{return localStorage.getItem(marker)==='1'}catch{return false}}
+function SurveyArtwork({complete=false}){
+ return <div className={'survey-art '+(complete?'survey-art-complete':'')} aria-hidden="true">
+  <span className="survey-orbit orbit-one"/><span className="survey-orbit orbit-two"/><span className="survey-orbit orbit-three"/>
+  <span className="survey-art-dot dot-one"/><span className="survey-art-dot dot-two"/>
+  <span className="survey-art-spark"><Sparkles size={25}/></span>
+  <div className="survey-art-sheet"><div className="survey-art-mark">{complete?<Check size={36} strokeWidth={2.6}/>:<Star size={32} strokeWidth={1.7}/>}</div>
+    <span className="survey-art-line"/><span className="survey-art-line short"/><div className="survey-art-stars">{[0,1,2,3,4].map(i=><Star key={i} size={14} fill="currentColor" strokeWidth={1.3}/>)}</div>
+  </div>
+  <span className="survey-art-float">{complete?<Heart size={22} fill="currentColor"/>:<MessageSquare size={23}/>}</span>
+ </div>;
+}
+export function PublicFeedback({form,onRefresh,onBack}){
+ const marker='hsa-feedback-sent:'+form.version;
+ const [answers,setAnswers]=useState(()=>form.questions.map(()=>({rating:0,note:''})));
+ const [busy,setBusy]=useState(false),[error,setError]=useState(''),[sent,setSent]=useState(()=>readSent(marker)),[justSent,setJustSent]=useState(false);
+ const [expanded,setExpanded]=useState({});
+ const lock=useRef(false),request=useRef(null),successHeading=useRef(null);
+ const completed=answers.filter(a=>a.rating>=1&&a.rating<=5).length,total=form.questions.length,percent=total?Math.round(completed/total*100):0;
+ const allRated=total>0&&completed===total;
+ useEffect(()=>{if(justSent){successHeading.current?.focus({preventScroll:true});successHeading.current?.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});}},[justSent]);
+ const change=(i,p)=>{setAnswers(a=>a.map((v,j)=>i===j?{...v,...p}:v));if(!busy)setError('')};
+ const send=async e=>{
+  e.preventDefault();if(lock.current||sent||!allRated)return;
+  if(navigator.onLine===false){setError('يلزم الاتصال بالإنترنت لإرسال التقييم. إجاباتك ما زالت محفوظة في هذه الصفحة.');return;}
+  lock.current=true;setBusy(true);setError('');
+  try{const current=await loadFeedbackForm();if(!current?.published||current.version!==form.version)throw Error('تم تحديث النموذج أو إغلاقه. حدّث النموذج قبل الإرسال.');
+   request.current||=crypto.randomUUID();
+   const {error:e}=await supabase.from(RESP).insert({id:request.current,form_version:form.version,questions:form.questions,answers:answers.map(a=>({rating:a.rating,note:a.note.trim()}))});
+   if(e)throw e;
+   try{localStorage.setItem(marker,'1')}catch{}
+   setSent(true);setJustSent(true);
+  }catch(e){setError(msg(e))}finally{lock.current=false;setBusy(false)}
+ };
+ if(sent)return <section className="survey-page survey-success" dir="rtl" aria-labelledby="survey-success-title">
+  <div className="survey-success-panel">
+   <div className="survey-success-banner"><span className="survey-brand" dir="ltr">HSA <span>4 Study</span></span><SurveyArtwork complete/></div>
+   <div className="survey-success-content">
+    <div className="survey-success-mark"><CheckCircle2 size={34} strokeWidth={1.8}/></div>
+    <span className="survey-overline"><span/> {justSent?'تم إرسال تقييمك بنجاح':'سبق لك المشاركة في هذا النموذج'}</span>
+    <h1 id="survey-success-title" ref={successHeading} tabIndex={-1}>شكرًا لك، رأيك يصنع الفرق.</h1>
+    <p>نقدّر وقتك وثقتك. مشاركتك تساعدنا على فهم احتياجاتك وتطوير تجربة تعليمية أفضل لجميع مستخدمي المنصة.</p>
+    <div className="survey-success-detail"><CheckCircle2 size={19}/><span>{justSent?'وصلت إجاباتك إلى نظام التقييم.':'سبق تسجيل تقييم لهذا الإصدار من هذا المتصفح.'}</span></div>
+    {onBack&&<button type="button" className="survey-primary" onClick={onBack}>العودة إلى المنصة <ArrowLeft size={19}/></button>}
+    <small>HSA 4 Study · كل مادة، فهم أعمق.</small>
+   </div>
+  </div>
+ </section>;
+ return <section className="survey-page" dir="rtl" aria-labelledby="survey-title">
+  <header className="survey-hero">
+   <div className="survey-hero-copy"><span className="survey-overline"><span/> تجربة المستخدم</span><span className="survey-brand" dir="ltr">HSA <span>4 Study</span></span><h1 id="survey-title">{form.title}</h1><p>{form.description||'نقدّر رأيك ونسعى إلى تطوير تجربتك التعليمية.'}</p><div className="survey-hero-meta"><span><ClipboardList size={16}/> {total} سؤال</span><span><ShieldCheck size={16}/> دون طلب معلومات شخصية</span></div></div>
+   <SurveyArtwork/>
+  </header>
+  <div className="survey-progress-panel">
+   <div className="survey-progress-top"><div><strong>تقدّمك في التقييم</strong><span>{completed} من {total} أسئلة مكتملة</span></div><b dir="ltr">{percent}%</b></div>
+   <div className="survey-progress-track" role="progressbar" aria-label="اكتمال التقييم" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}><span style={{width:percent+'%'}}/></div>
+   <div className="survey-progress-bottom"><span>{allRated?'أصبح تقييمك جاهزًا للإرسال.':'اختر عدد النجوم المناسب لكل سؤال.'}</span><span>{allRated?<CheckCircle2 size={16}/>:<Star size={15}/>} {allRated?'اكتمل التقييم':'من 1 إلى 5 نجوم'}</span></div>
+  </div>
+  <form className="survey-form" onSubmit={send} aria-busy={busy}>
+   <div className="survey-section-heading"><h2>أسئلة التقييم</h2><span>الملاحظات اختيارية</span></div>
+   {form.questions.map((q,i)=>{
+    const a=answers[i],rated=a.rating>0,open=!!expanded[i]||!!a.note;
+    return <fieldset className={'survey-question '+(rated?'is-rated':'')} key={i} disabled={busy} aria-labelledby={'survey-question-'+i}>
+     <legend className="survey-sr-only">{q}</legend>
+     <div className="survey-question-top"><div className="survey-question-number">{String(i+1).padStart(2,'0')}</div><div className="survey-question-copy"><span>السؤال {i+1} من {total}</span><h3 id={'survey-question-'+i}>{q}</h3></div><span className={'survey-question-status '+(rated?'done':'')}>{rated?<Check size={15}/>:<span className="survey-status-dot"/>}<span>{rated?'تم التقييم':'مطلوب'}</span></span></div>
+     <div className="survey-rating-panel"><div className="survey-rating-caption"><strong>اختر تقييمك</strong><span aria-live="polite" className={rated?'has-rating':''}>{rated?RATING_LABELS[a.rating]:'لم يتم الاختيار'} {rated&&<b dir="ltr">{a.rating}/5</b>}</span></div>
+      <div className="survey-rating-options" role="radiogroup" aria-label={q}>
+       {[1,2,3,4,5].map(n=><label key={n} className={'survey-rating-option '+(a.rating>=n?'is-filled ':'')+(a.rating===n?'is-selected':'')}>
+        <input type="radio" name={'rating-'+i} value={n} checked={a.rating===n} onChange={()=>change(i,{rating:n})} required aria-label={n+' من خمس نجوم، '+RATING_LABELS[n]}/>
+        <Star size={30} strokeWidth={1.5} fill={a.rating>=n?'currentColor':'none'} aria-hidden="true"/><span>{n}</span>
+       </label>)}
+      </div><div className="survey-rating-endpoints"><span>غير راضٍ جدًا</span><span>راضٍ جدًا</span></div>
+     </div>
+     <div className="survey-note-area"><button type="button" className="survey-note-toggle" aria-expanded={open} aria-controls={'survey-note-'+i} onClick={()=>setExpanded(v=>({...v,[i]:!open}))}><MessageSquare size={17}/><span>{a.note?'ملاحظاتك الإضافية':'إضافة ملاحظة'}</span><small>اختياري</small><ChevronDown size={16} className={open?'rotated':''}/></button>
+      {open&&<div id={'survey-note-'+i} className="survey-note-input"><label htmlFor={'survey-text-'+i} className="survey-sr-only">ملاحظات السؤال {i+1}</label><textarea id={'survey-text-'+i} maxLength={1500} rows={3} value={a.note} onChange={e=>change(i,{note:e.target.value})} placeholder="شاركنا اقتراحك أو ما يمكن تحسينه…"/><span>{a.note.length} / 1500</span></div>}
+     </div>
+    </fieldset>;
+   })}
+   {error&&<div className="survey-error" role="alert"><p>{error}</p><button type="button" className="outline-btn" disabled={busy} onClick={onRefresh}>تحديث النموذج</button></div>}
+   <footer className="survey-submit-panel"><div><strong>{allRated?'جاهز لإرسال تقييمك':'أكمل تقييم جميع الأسئلة'}</strong><p>{allRated?'بإرسال تقييمك، تساهم في تحسين المنصة.':'تبقى '+(total-completed)+' من الأسئلة.'}</p></div><button type="submit" className="survey-primary" disabled={busy||!allRated}>{busy?<LoaderCircle size={19} className="survey-spin"/>:<Send size={19}/>} {busy?'جارٍ إرسال التقييم…':'إرسال التقييم'}</button></footer>
+   <p className="survey-privacy"><ShieldCheck size={16}/> لا نطلب اسمك أو بريدك. يُرجى عدم كتابة بيانات شخصية في الملاحظات.</p>
+  </form>
+ </section>;
 }
 export default function FeedbackAdmin({onFormChange}){
  const [form,setForm]=useState(null),[draft,setDraft]=useState(null),[rows,setRows]=useState([]),[version,setVersion]=useState(0),[tab,setTab]=useState('edit'),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[ready,setReady]=useState(false),[error,setError]=useState(''),[status,setStatus]=useState(''),[notes,setNotes]=useState(false);

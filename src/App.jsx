@@ -1045,7 +1045,7 @@ export default function App() {
       <main className="page-content">
         {isAdmin&&screen==='incidents'&&<IncidentCenter/>}
         {isAdmin&&screen==='feedback-admin'&&<FeedbackAdmin onFormChange={setFeedbackForm}/>}
-        {screen==='feedback'&&(feedbackVisible?<PublicFeedback key={feedbackForm.version} form={feedbackForm} onRefresh={()=>loadFeedbackForm().then(setFeedbackForm).catch(()=>setFeedbackForm(null))}/>:<div className="feedback-card"><h2>التقييم غير متاح حاليًا</h2><button className="outline-btn" onClick={()=>setScreen(siteSettings.homePage)}>العودة إلى المكتبة</button></div>)}
+        {screen==='feedback'&&(feedbackVisible?<PublicFeedback key={feedbackForm.version} form={feedbackForm} onBack={()=>setScreen(siteSettings.homePage)} onRefresh={()=>loadFeedbackForm().then(setFeedbackForm).catch(()=>setFeedbackForm(null))}/>:<div className="feedback-card"><h2>التقييم غير متاح حاليًا</h2><button className="outline-btn" onClick={()=>setScreen(siteSettings.homePage)}>العودة إلى المكتبة</button></div>)}
         {isAdmin&&screen==='accounts'&&<AccountManager currentUserId={session?.id} isSiteOwner={isSiteOwner} onNotify={notify}
           teamPhotos={siteSettings.team}
           onOwnAccountUpdated={async()=>{if(session?.id)setProfile(await getMyProfile(session.id))}}/>}
