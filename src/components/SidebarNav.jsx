@@ -1,22 +1,23 @@
 import {useState} from 'react';
 import {
  LayoutDashboard,BookOpen,Info,Settings2,ShieldCheck,UserRound,
- FolderOpen,Plus,ChevronDown,Activity
+ FolderOpen,Plus,ChevronDown,Activity,Star,ClipboardList
 } from 'lucide-react';
 import {SIDEBAR_PAGES,normalizeSidebarMenu} from '../lib/sidebarMenu.js';
 
 const ICONS={
  home:LayoutDashboard,reader:BookOpen,about:Info,'site-settings':Settings2,
- incidents:Activity,accounts:ShieldCheck,'my-account':UserRound,subjects:FolderOpen,
+ incidents:Activity,feedback:Star,'feedback-admin':ClipboardList,accounts:ShieldCheck,'my-account':UserRound,subjects:FolderOpen,
 };
-const allowed=(page,{isAdmin,isStaff,publicPages})=>{
+const allowed=(page,{isAdmin,isStaff,publicPages,feedbackVisible})=>{
+ if(page.id==='feedback')return Boolean(feedbackVisible);
  if(page.access==='admin')return isAdmin;
  if(page.access==='auth')return isStaff;
  if(isStaff)return true;
  return publicPages.includes(page.id);
 };
 export default function SidebarNav({
- menu,isAdmin,isStaff,publicPages=['home','reader','about','subjects','help'],activeLesson,library,subjectId,screen,
+ menu,isAdmin,isStaff,feedbackVisible=false,publicPages=['home','reader','about','subjects','help'],activeLesson,library,subjectId,screen,
  onNavigate,onSubject,onNewSubject,
 }){
  const [collapsed,setCollapsed]=useState({});
@@ -25,7 +26,7 @@ export default function SidebarNav({
   {groups.map(group=>{
    const items=group.items.filter(item=>allowed(
     SIDEBAR_PAGES.find(p=>p.id===item.id)||{access:'all'},
-    {isAdmin,isStaff,publicPages}
+    {isAdmin,isStaff,publicPages,feedbackVisible}
    ));
    if(!items.length)return null;
    const closed=Boolean(collapsed[group.id]);

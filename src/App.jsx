@@ -34,6 +34,7 @@ import {queueOfflineEdit,clearStaffSnapshots,readOfflineSnapshot,saveOfflineSnap
 import AboutPage from './components/AboutPage.jsx';
 import SiteSettingsPage from './components/SiteSettingsPage.jsx';
 import SidebarNav from './components/SidebarNav.jsx';
+import FeedbackAdmin,{PublicFeedback,loadFeedbackForm} from './components/SiteFeedback.jsx';
 import {sidebarLabel} from './lib/sidebarMenu.js';
 import {readDeviceProgress,writeDeviceProgress} from './lib/deviceProgress.js';
 import {DEFAULT_SITE_SETTINGS,loadSiteSettings,isCurrentSiteOwner} from './lib/siteSettings.js';
@@ -280,7 +281,11 @@ export default function App() {
   const canReview=isStaff;
   const isSiteOwner=isAdmin&&ownerAccess;
   const publicPages=siteSettings.publicPages;
-  const publicAllowed=page=>isStaff||publicPages.includes(page);
+  const [feedbackForm,setFeedbackForm]=useState(null);
+  useEffect(()=>{if(!supabase)return;let alive=true;const load=()=>loadFeedbackForm().then(f=>{if(alive)setFeedbackForm(f)}).catch(()=>{if(alive)setFeedbackForm(null)});void load();const timer=setInterval(load,45000);window.addEventListener('focus',load);window.addEventListener('online',load);return()=>{alive=false;clearInterval(timer);window.removeEventListener('focus',load);window.removeEventListener('online',load)}},[session?.id,isAdmin]);
+  const feedbackVisible=Boolean(feedbackForm?.published);
+  const publicAllowed=page=>page==='feedback'?feedbackVisible:page==='feedback-admin'?isAdmin:isStaff||publicPages.includes(page);
+  useEffect(()=>{if(screen==='feedback-admin'&&!isAdmin)setScreen(siteSettings.homePage);},[screen,isAdmin,siteSettings.homePage]);
   useEffect(()=>{
     // Direct navigation and stale saved state must never expose hidden staff screens to visitors.
     if(isStaff)return;
@@ -991,11 +996,11 @@ export default function App() {
       <div className="side-scroll">
         <SidebarNav
           menu={siteSettings.sidebarMenu}
-          isAdmin={isAdmin} isStaff={isStaff} publicPages={publicPages} activeLesson={activeLesson}
+          isAdmin={isAdmin} isStaff={isStaff} publicPages={publicPages} feedbackVisible={feedbackVisible} activeLesson={activeLesson}
           library={library} subjectId={subjectId} screen={screen}
           onNavigate={pageId=>{
             if(!publicAllowed(pageId)||(pageId==='incidents'&&!isAdmin))return;
-            if(pageId==='about'||pageId==='site-settings')stop();
+            if(['about','site-settings','feedback','feedback-admin'].includes(pageId))stop();
             setScreen(pageId);setDrawer(false);
           }}
           onSubject={id=>{setSubjectId(id);setScreen('home');setDrawer(false)}}
@@ -1012,7 +1017,7 @@ export default function App() {
     {drawer&&<button className="mobile-shade" onClick={()=>setDrawer(false)} aria-label="إغلاق القائمة"/>}
     <div className="main-area">
       <header className="topbar">
-        <div className="topbar-left"><button className="icon-btn mobile-only" onClick={()=>setDrawer(true)} aria-label="فتح القائمة"><Menu size={22}/></button><span className="topbar-crumb">المكتبة الدراسية</span><ChevronLeft size={15} className="crumb-arrow"/><strong>{screen==='reader'?activeLesson?.title||sidebarLabel(siteSettings.sidebarMenu,'reader'):['about','site-settings','accounts','my-account','incidents'].includes(screen)?sidebarLabel(siteSettings.sidebarMenu,screen):parentTitle(library,subjectId)}</strong></div>
+        <div className="topbar-left"><button className="icon-btn mobile-only" onClick={()=>setDrawer(true)} aria-label="فتح القائمة"><Menu size={22}/></button><span className="topbar-crumb">المكتبة الدراسية</span><ChevronLeft size={15} className="crumb-arrow"/><strong>{screen==='reader'?activeLesson?.title||sidebarLabel(siteSettings.sidebarMenu,'reader'):['about','site-settings','accounts','my-account','incidents','feedback','feedback-admin'].includes(screen)?sidebarLabel(siteSettings.sidebarMenu,screen):parentTitle(library,subjectId)}</strong></div>
         <div className="topbar-tools">
           <OfflineSyncCenter userId={isStaff?session?.id:null} library={library} onPrepareLibrary={refresh}
            onSynced={async()=>{
@@ -1039,6 +1044,8 @@ export default function App() {
       </header>
       <main className="page-content">
         {isAdmin&&screen==='incidents'&&<IncidentCenter/>}
+        {isAdmin&&screen==='feedback-admin'&&<FeedbackAdmin onFormChange={setFeedbackForm}/>}
+        {screen==='feedback'&&(feedbackVisible?<PublicFeedback key={feedbackForm.version} form={feedbackForm} onRefresh={()=>loadFeedbackForm().then(setFeedbackForm).catch(()=>setFeedbackForm(null))}/>:<div className="feedback-card"><h2>التقييم غير متاح حاليًا</h2><button className="outline-btn" onClick={()=>setScreen(siteSettings.homePage)}>العودة إلى المكتبة</button></div>)}
         {isAdmin&&screen==='accounts'&&<AccountManager currentUserId={session?.id} isSiteOwner={isSiteOwner} onNotify={notify}
           teamPhotos={siteSettings.team}
           onOwnAccountUpdated={async()=>{if(session?.id)setProfile(await getMyProfile(session.id))}}/>}
@@ -1202,7 +1209,7 @@ export default function App() {
           </div></>}
         </>}
       </main>
-      <footer className="main-footer site-brand-footer"><span>{siteSettings.footerText}</span><span>{siteSettings.footerNote}</span>{publicAllowed('about')&&<button className="footer-about-link" type="button" onClick={()=>{stop();setScreen('about')}}>عن المنصة وفريق العمل</button>}</footer>
+      <footer className="main-footer site-brand-footer"><span>{siteSettings.footerText}</span><span>{siteSettings.footerNote}</span>{feedbackVisible&&<button className="footer-about-link" type="button" onClick={()=>{stop();setScreen('feedback')}}>قيّم المنصة</button>}{publicAllowed('about')&&<button className="footer-about-link" type="button" onClick={()=>{stop();setScreen('about')}}>عن المنصة وفريق العمل</button>}</footer>
     </div>
 
 
