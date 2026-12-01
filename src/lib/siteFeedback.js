@@ -9,3 +9,7 @@ export function feedbackReport(rows,questions){
  return {total:rows.length,results,average:count?sum/count:null,percent:count?sum/(count*5)*100:null,satisfaction:count?satisfied/count*100:null};
 }
 export const fmt=(n,d=1,s='')=>n===null||!Number.isFinite(n)?'—':n.toFixed(d)+s;
+
+export function normalizeFeedbackDraft(draft){return {title:String(draft.title||'').trim(),description:String(draft.description||'').trim(),questions:(draft.questions||[]).map(q=>String(q||'').trim())};}
+export function feedbackDraftError(draft){const d=normalizeFeedbackDraft(draft);if(!d.title)return 'اكتب عنوان النموذج أولًا.';if(d.title.length>120)return 'عنوان النموذج يتجاوز 120 حرفًا.';if(d.description.length>1000)return 'مقدمة النموذج تتجاوز 1000 حرف.';if(!d.questions.length)return 'أضف سؤالًا واحدًا على الأقل.';if(d.questions.length>30)return 'الحد الأقصى 30 سؤالًا.';const invalid=d.questions.findIndex(q=>!q||q.length>300);return invalid>=0?'يرجى إكمال السؤال رقم '+(invalid+1)+' (من حرف إلى 300 حرف).':'';}
+export function feedbackPatchMatches(row,patch){return !!row&&Object.keys(patch).every(key=>JSON.stringify(row[key])===JSON.stringify(patch[key]));}
