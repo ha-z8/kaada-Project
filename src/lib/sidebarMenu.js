@@ -4,6 +4,8 @@ export const SIDEBAR_PAGES=Object.freeze([
  {id:'home',label:'لوحة المذاكرة',access:'all'},
  {id:'reader',label:'قارئ الدروس',access:'all'},
  {id:'about',label:'عن المنصة',access:'all'},
+ {id:'feedback',label:'تقييم المنصة',access:'all'},
+ {id:'feedback-admin',label:'إدارة التقييمات',access:'admin'},
  {id:'site-settings',label:'إعدادات الموقع',access:'admin'},
  {id:'accounts',label:'إدارة الحسابات',access:'admin'},
  {id:'my-account',label:'حسابي',access:'auth'},

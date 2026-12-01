@@ -1,0 +1,3 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {feedbackReport,fmt} from '../src/lib/siteFeedback.js';
+test('rating and satisfaction are distinct',()=>{const r=feedbackReport([{id:'a',answers:[{rating:5,note:'good'},{rating:3,note:''}]},{id:'b',answers:[{rating:4,note:''},{rating:1,note:'bad'}]}],['A','B']);assert.equal(r.total,2);assert.equal(r.average,3.25);assert.equal(r.percent,65);assert.equal(r.satisfaction,50);assert.equal(r.results[0].percent,90);assert.equal(r.results[0].notes.length,1);});
+test('empty results',()=>{const r=feedbackReport([],['A']);assert.equal(r.percent,null);assert.equal(r.satisfaction,null);assert.equal(fmt(r.percent),'—');});
