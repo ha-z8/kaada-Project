@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
-import {Star,Plus,Trash2,Printer,RefreshCw,Eye,EyeOff,Send,CheckCircle2,ClipboardList,ChevronUp,ChevronDown,MessageSquare,ArrowLeft,ShieldCheck,Heart,Check,LoaderCircle,Sparkles} from 'lucide-react';
+import {Star,Plus,Trash2,Printer,RefreshCw,Eye,EyeOff,Send,CheckCircle2,ClipboardList,ChevronUp,ChevronDown,MessageSquare,ArrowLeft,ShieldCheck,Heart,Check,LoaderCircle,Sparkles,CalendarDays,Search,ChevronLeft,ChevronRight,Inbox} from 'lucide-react';
 import {supabase} from '../lib/supabase.js';
-import {feedbackReport,fmt,normalizeFeedbackDraft,feedbackPatchMatches,feedbackDraftError} from '../lib/siteFeedback.js';
+import {feedbackReport,fmt,normalizeFeedbackDraft,feedbackPatchMatches,feedbackDraftError,filterIndividualFeedback} from '../lib/siteFeedback.js';
 const FORM='site_feedback_form',RESP='site_feedback_responses';
 export async function loadFeedbackForm(){const {data,error}=await supabase.from(FORM).select('*').eq('id',1).maybeSingle();if(error)throw error;return data;}
 const date=v=>new Date(v).toLocaleString('ar-SA',{calendar:'gregory',dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Riyadh'});
@@ -91,6 +91,42 @@ export function PublicFeedback({form,onRefresh,onBack}){
   </form>
  </section>;
 }
+function ResponseStars({value}){
+ return <span className="response-stars" role="img" aria-label={fmt(value,1)+' من خمس نجوم'} dir="ltr">{[1,2,3,4,5].map(n=><span className="response-star" key={n}><Star size={15} strokeWidth={1.5}/><span style={{width:Math.max(0,Math.min(1,(value??0)-n+1))*100+'%'}}><Star size={15} strokeWidth={1.5} fill="currentColor"/></span></span>)}</span>;
+}
+function IndividualResponses({rows,version}){
+ const [search,setSearch]=useState(''),[filter,setFilter]=useState('all'),[order,setOrder]=useState('newest'),[page,setPage]=useState(1),[open,setOpen]=useState(null);
+ const results=filterIndividualFeedback(rows,{search,filter,order});
+ const pageSize=10,pages=Math.max(1,Math.ceil(results.length/pageSize)),currentPage=Math.min(page,pages);
+ const visible=results.slice((currentPage-1)*pageSize,currentPage*pageSize);
+ const changeView=setter=>value=>{setter(value);setPage(1);setOpen(null)};
+ return <section className="feedback-responses response-center" aria-labelledby="individual-response-title">
+  <header className="response-center-heading"><span className="response-section-icon"><ClipboardList size={22}/></span><div><h2 id="individual-response-title">الاستجابات الفردية</h2><p>استعرض تفاصيل تقييم كل مشارك وملاحظاته على الأسئلة.</p></div><span className="response-count">{rows.length} استجابة</span></header>
+  {rows.length>0&&<div className="response-filterbar">
+   <label className="response-search"><Search size={18}/><input type="search" aria-label="البحث في الاستجابات" placeholder="ابحث برقم الاستجابة أو الملاحظات…" value={search} onChange={e=>changeView(setSearch)(e.target.value)}/></label>
+   <label className="response-select"><span>التصفية</span><select aria-label="تصفية الاستجابات" value={filter} onChange={e=>changeView(setFilter)(e.target.value)}><option value="all">جميع الاستجابات</option><option value="notes">تتضمن ملاحظات</option><option value="positive">متوسط 4 نجوم فأكثر</option><option value="low">متوسط أقل من 3 نجوم</option></select></label>
+   <label className="response-select"><span>الترتيب</span><select aria-label="ترتيب الاستجابات" value={order} onChange={e=>changeView(setOrder)(e.target.value)}><option value="newest">الأحدث أولًا</option><option value="oldest">الأقدم أولًا</option><option value="highest">الأعلى تقييمًا</option><option value="lowest">الأقل تقييمًا</option></select></label>
+  </div>}
+  {!visible.length?<div className="response-empty"><Inbox size={30}/><strong>{rows.length?'لا توجد نتائج مطابقة':'لا توجد استجابات حتى الآن'}</strong><p>{rows.length?'جرّب تغيير البحث أو التصفية.':'ستظهر تقييمات المستخدمين هنا فور تحميل النتائج بعد إرسالها.'}</p>{rows.length>0&&<button type="button" className="outline-btn" onClick={()=>{setSearch('');setFilter('all');setOrder('newest');setPage(1);setOpen(null)}}>مسح البحث والتصفية</button>}</div>:<><p className="response-range" aria-live="polite">عرض {(currentPage-1)*pageSize+1}–{Math.min(currentPage*pageSize,results.length)} من {results.length} استجابة</p>
+   <div className="response-list">{visible.map(({row:r,number,average,percent,notes,count})=>{
+    const expanded=open===r.id,ref='response-'+r.id;
+    return <article className={'response-entry '+(expanded?'is-open':'')} key={r.id}>
+     <button type="button" className="response-entry-toggle" aria-expanded={expanded} aria-controls={ref} onClick={()=>setOpen(expanded?null:r.id)}>
+      <span className="response-entry-icon"><ClipboardList size={22}/></span>
+      <span className="response-entry-main"><strong>استجابة رقم {String(number).padStart(3,'0')}</strong><span><CalendarDays size={13}/>{date(r.created_at)}</span><span className="response-entry-meta"><span>{count} إجابة</span><span><MessageSquare size={13}/>{notes} ملاحظة</span></span></span>
+      <span className="response-entry-score"><span className="response-entry-value"><b dir="ltr">{fmt(average,1)} / 5</b><span>{fmt(percent,0,'%')}</span></span><ResponseStars value={average}/></span>
+      <ChevronDown size={19} className="response-entry-chevron"/>
+     </button>
+     {expanded&&<div id={ref} className="response-entry-body"><div className="response-detail-heading"><strong>تفاصيل الإجابات</strong><span>إصدار النموذج {version} · استجابة مجهولة الهوية</span></div>
+     {r.questions.map((q,j)=>{const a=r.answers?.[j],rating=Number.isInteger(a?.rating)&&a.rating>=1&&a.rating<=5?a.rating:null,note=a?.note?.trim();return <div className="response-answer" key={j}><div className="response-answer-top"><span className="response-answer-number">{String(j+1).padStart(2,'0')}</span><div className="response-answer-question"><small>السؤال {j+1}</small><h3>{q}</h3></div><div className="response-answer-score"><ResponseStars value={rating}/><strong>{rating===null?'غير متاح':RATING_LABELS[rating]} {rating!==null&&<span dir="ltr">{rating}/5</span>}</strong></div></div>
+      <div className={'response-answer-note '+(!note?'is-empty':'')}><MessageSquare size={16}/><div><strong>الملاحظات الإضافية</strong><p>{note||'لم تُضف ملاحظات لهذا السؤال.'}</p></div></div>
+     </div>})}</div>}
+    </article>;
+   })}</div>
+   {pages>1&&<nav className="response-pagination" aria-label="صفحات الاستجابات"><button type="button" className="outline-btn" disabled={currentPage<=1} onClick={()=>{setPage(currentPage-1);setOpen(null)}}><ChevronRight size={16}/> السابقة</button><span>صفحة {currentPage} من {pages}</span><button type="button" className="outline-btn" disabled={currentPage>=pages} onClick={()=>{setPage(currentPage+1);setOpen(null)}}>التالية <ChevronLeft size={16}/></button></nav>}
+  </>}
+ </section>;
+}
 export default function FeedbackAdmin({onFormChange}){
  const [form,setForm]=useState(null),[draft,setDraft]=useState(null),[rows,setRows]=useState([]),[version,setVersion]=useState(0),[tab,setTab]=useState('edit'),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[ready,setReady]=useState(false),[error,setError]=useState(''),[status,setStatus]=useState(''),[notes,setNotes]=useState(false);
  const active=useRef(true),lock=useRef(false);
@@ -132,6 +168,6 @@ export default function FeedbackAdmin({onFormChange}){
  {tab==='report'&&form&&(ready?<><div className="feedback-tools"><label className="feedback-label">إصدار النموذج<select value={version} onChange={e=>setVersion(Number(e.target.value))}>{versions.map(v=><option key={v} value={v}>{v}{v===form.version?' · الحالي':''}</option>)}</select></label><label><input type="checkbox" checked={notes} onChange={e=>setNotes(e.target.checked)}/> تضمين الملاحظات عند الطباعة</label><button className="primary-btn" onClick={()=>window.print()}><Printer size={17}/> طباعة التقرير</button></div>
  <article className={'feedback-report '+(notes?'with-notes':'')}><header><strong>HSA 4 Study</strong><h2>تقرير تقييم المنصة</h2><p>الإصدار {version} · {date(new Date())}</p></header><div className="feedback-metrics">{[['عدد الاستجابات',report.total],['متوسط النجوم',fmt(report.average,2,' / 5')],['التقييم العام',fmt(report.percent,1,'%')],['نسبة الرضا',fmt(report.satisfaction,1,'%')]].map(([l,v])=><div className="feedback-card" key={l}><small>{l}</small><strong>{v}</strong></div>)}</div><p className="feedback-method">التقييم = مجموع النجوم ÷ أقصى مجموع ممكن × 100. الرضا = نسبة الإجابات بتقييم 4 أو 5 نجوم.</p>
  {report.results.map(r=><section className="feedback-card feedback-result" key={r.index}><h3>{r.index+1}. {r.question}</h3><div className="feedback-tools"><span>{r.count} إجابة</span><strong>{fmt(r.average,2,' / 5')}</strong><strong>التقييم {fmt(r.percent,1,'%')}</strong><span>الرضا {fmt(r.satisfaction,1,'%')}</span></div>{[5,4,3,2,1].map(n=><div className="feedback-distribution" key={n}><span>{n} ★</span><div className="feedback-bar"><i style={{width:(r.count?r.counts[n-1]/r.count*100:0)+'%'}}/></div><span>{r.counts[n-1]} · {r.count?fmt(r.counts[n-1]/r.count*100,1,'%'):'—'}</span></div>)}<details className="feedback-result-notes" open={notes||undefined}><summary>الملاحظات ({r.notes.length})</summary>{r.notes.length?r.notes.map(n=><div className="feedback-note" key={n.id}><small>{n.rating}/5 · {date(n.created_at)}</small><p>{n.note}</p></div>):<p>لا توجد ملاحظات.</p>}</details></section>)}
- <section className="feedback-responses"><h2>الاستجابات الفردية ({filtered.length})</h2>{filtered.map((r,i)=><details className="feedback-card" key={r.id}><summary>استجابة {i+1} · {date(r.created_at)}</summary>{r.questions.map((q,j)=><p key={j}><strong>{q}</strong> — {r.answers[j].rating}/5 {r.answers[j].note}</p>)}</details>)}</section></article></>:<p>لم يكتمل تحميل النتائج.</p>)}
+ <IndividualResponses key={version} rows={filtered} version={version}/></article></>:<p>لم يكتمل تحميل النتائج.</p>)}
  </section>;
 }

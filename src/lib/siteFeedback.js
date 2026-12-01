@@ -13,3 +13,26 @@ export const fmt=(n,d=1,s='')=>n===null||!Number.isFinite(n)?'—':n.toFixed(d)+
 export function normalizeFeedbackDraft(draft){return {title:String(draft.title||'').trim(),description:String(draft.description||'').trim(),questions:(draft.questions||[]).map(q=>String(q||'').trim())};}
 export function feedbackDraftError(draft){const d=normalizeFeedbackDraft(draft);if(!d.title)return 'اكتب عنوان النموذج أولًا.';if(d.title.length>120)return 'عنوان النموذج يتجاوز 120 حرفًا.';if(d.description.length>1000)return 'مقدمة النموذج تتجاوز 1000 حرف.';if(!d.questions.length)return 'أضف سؤالًا واحدًا على الأقل.';if(d.questions.length>30)return 'الحد الأقصى 30 سؤالًا.';const invalid=d.questions.findIndex(q=>!q||q.length>300);return invalid>=0?'يرجى إكمال السؤال رقم '+(invalid+1)+' (من حرف إلى 300 حرف).':'';}
 export function feedbackPatchMatches(row,patch){return !!row&&Object.keys(patch).every(key=>JSON.stringify(row[key])===JSON.stringify(patch[key]));}
+
+export function individualFeedbackSummary(row){
+ const answers=Array.isArray(row.answers)?row.answers:[];
+ const valid=answers.filter(a=>Number.isInteger(a?.rating)&&a.rating>=1&&a.rating<=5);
+ const count=valid.length,average=count?valid.reduce((sum,a)=>sum+a.rating,0)/count:null;
+ return {count,average,percent:average===null?null:average*20,notes:answers.filter(a=>typeof a?.note==='string'&&a.note.trim()).length};
+}
+export function filterIndividualFeedback(rows,{search='',filter='all',order='newest'}={}){
+ const query=String(search).trim().toLocaleLowerCase();
+ const normalize=s=>String(s).replace(/[٠-٩]/g,n=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(n))).replace(/[۰-۹]/g,n=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(n))).toLocaleLowerCase();
+ const q=normalize(query);
+ const sorted=[...rows].sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at))||String(b.id).localeCompare(String(a.id)));
+ const items=sorted.map((row,i)=>({row,number:sorted.length-i,...individualFeedbackSummary(row)})).filter(item=>{
+  if(filter==='notes'&&!item.notes)return false;
+  if(filter==='positive'&&(item.average===null||item.average<4))return false;
+  if(filter==='low'&&(item.average===null||item.average>=3))return false;
+  if(!q)return true;
+  return normalize(String(item.number)).includes(q)||String(item.number).padStart(3,'0').includes(q)||(item.row.questions||[]).some(v=>normalize(v).includes(q))||(item.row.answers||[]).some(a=>normalize(a?.note||'').includes(q));
+ });
+ if(order==='oldest')items.reverse();
+ if(order==='highest'||order==='lowest')items.sort((a,b)=>a.average===null?(b.average===null?0:1):b.average===null?-1:order==='highest'?b.average-a.average:a.average-b.average);
+ return items;
+}
