@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
-import {Star,Plus,Trash2,Printer,RefreshCw,Eye,EyeOff,Send,CheckCircle2,ClipboardList,ChevronUp,ChevronDown,MessageSquare,ArrowLeft,ArrowUpRight,ShieldCheck,Heart,Check,LoaderCircle,Sparkles} from 'lucide-react';
+import {Star,Plus,Trash2,Printer,RefreshCw,Eye,EyeOff,Send,CheckCircle2,ClipboardList,ChevronUp,ChevronDown,MessageSquare,ArrowLeft,ShieldCheck,Heart,Check,LoaderCircle,Sparkles} from 'lucide-react';
 import {supabase} from '../lib/supabase.js';
 import {feedbackReport,fmt,normalizeFeedbackDraft,feedbackPatchMatches,feedbackDraftError} from '../lib/siteFeedback.js';
 const FORM='site_feedback_form',RESP='site_feedback_responses';
@@ -68,7 +68,7 @@ export function PublicFeedback({form,onRefresh,onBack}){
   <form className="survey-form" onSubmit={send} aria-busy={busy}>
    <div className="survey-section-heading"><h2>أسئلة التقييم</h2><span>الملاحظات اختيارية</span></div>
    {form.questions.map((q,i)=>{
-    const a=answers[i],rated=a.rating>0,open=!!expanded[i]||!!a.note;
+    const a=answers[i],rated=a.rating>0,open=expanded[i]??Boolean(a.note);
     return <fieldset className={'survey-question '+(rated?'is-rated':'')} key={i} disabled={busy} aria-labelledby={'survey-question-'+i}>
      <legend className="survey-sr-only">{q}</legend>
      <div className="survey-question-top"><div className="survey-question-number">{String(i+1).padStart(2,'0')}</div><div className="survey-question-copy"><span>السؤال {i+1} من {total}</span><h3 id={'survey-question-'+i}>{q}</h3></div><span className={'survey-question-status '+(rated?'done':'')}>{rated?<Check size={15}/>:<span className="survey-status-dot"/>}<span>{rated?'تم التقييم':'مطلوب'}</span></span></div>
