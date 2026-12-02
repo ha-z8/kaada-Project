@@ -128,3 +128,7 @@ export async function deleteUnusedTeamAvatars(paths=[]){
  const {error}=await supabase.storage.from(TEAM_AVATAR_BUCKET).remove(valid);
  if(error)throw error;
 }
+
+// The account portrait uses a square crop; original team photos remain untouched.
+export function accountCropGeometry(width,height,frame={}){if(!(width>0&&height>0))throw Error('أبعاد الصورة غير صحيحة.');const limit=(v,min,max,fallback)=>Number.isFinite(Number(v))?Math.max(min,Math.min(max,Number(v))):fallback;const zoom=limit(frame.zoom,1,3,1),x=limit(frame.x,0,100,50),y=limit(frame.y,0,100,50),scale=Math.max(1/width,1/height)*zoom,w=width*scale,h=height*scale,overflowX=Math.max(0,w-1),overflowY=Math.max(0,h-1);return {width:w,height:h,left:-overflowX*x/100,top:-overflowY*y/100,overflowX,overflowY};}
+export async function createCroppedAccountAvatar(file,frame){validateAvatarFile(file);const source=await readImage(file);try{const g=accountCropGeometry(source.width,source.height,frame),canvas=document.createElement('canvas');canvas.width=canvas.height=512;const ctx=canvas.getContext('2d',{alpha:false});if(!ctx)throw Error('تعذر تعديل الصورة.');ctx.fillStyle='#fff';ctx.fillRect(0,0,512,512);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(source.image,g.left*512,g.top*512,g.width*512,g.height*512);for(const quality of [.88,.72,.56,.4]){const blob=await canvasToWebp(canvas,quality);if(blob.size<=MAX_UPLOADED_AVATAR_BYTES)return new File([blob],'portrait.webp',{type:'image/webp'});}throw Error('تعذر ضغط الصورة.');}finally{source.close();}}

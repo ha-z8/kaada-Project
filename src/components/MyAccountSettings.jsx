@@ -47,16 +47,12 @@ export default function MyAccountSettings({profile,role,teamPhotos=[],onAvatarUp
   <div className="staff-account-layout">
    <section className="staff-profile-panel">
     <div className="staff-profile-banner" aria-hidden="true"><ShieldCheck size={55}/></div>
-    <div className="staff-profile-avatar"><AccountAvatar path={profile?.avatar_path} name={display} size="large"/></div>
+    <div className="staff-profile-avatar"><AccountAvatar path={profile?.avatar_path} name={display} size="large"/><AvatarPicker iconOnly value={profile?.avatar_path||''} name={display} team={teamPhotos} onChange={setAvatar} allowUpload/></div>
     <div className="staff-profile-info">
      <span className="staff-profile-kicker">الملف الشخصي</span>
      <h2>{display}</h2>
      <p dir="ltr">@{profile?.username||'...'}</p>
      <span className={'role-pill '+(isAdmin?'role-admin':'role-teacher')}><ShieldCheck size={14}/>{label}</span>
-    </div>
-    <div className="staff-profile-avatar-controls">
-      <AvatarPicker value={profile?.avatar_path||''} name={display} team={teamPhotos}
-       onChange={setAvatar} allowUpload/>
     </div>
     <div className="staff-profile-facts">
      <div><UserRound size={17}/><span>اسم المستخدم</span><strong dir="ltr">{profile?.username||'—'}</strong></div>

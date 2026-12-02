@@ -68,8 +68,8 @@ test('staff can change portrait in My Account, and owner/team images can be reus
  assert.match(account,/from\('user_profiles'\)\.update\(\{avatar_path:path\}\)/);
  assert.match(account,/onAvatarUpdated\?\.\(\{\.\.\.profile,avatar_path:data\.avatar_path\}\)/);
  assert.match(picker,/teamAvatarPublicUrl\(person\.avatarPath\)/);
- assert.match(picker,/uploadAccountAvatar\(file,targetUserId\)/);
- assert.match(picker,/onClick=\{\(\)=>void select\(person\.avatarPath\)\}/);
+ assert.match(picker,/uploadAccountAvatar\(cropped,targetUserId\)/);
+ assert.match(picker,/onClick=\{\(\)=>select\(person\.avatarPath\)\}/);
  assert.match(avatar,/accountAvatarPublicUrl\(path\)/);
  assert.match(app,/teamPhotos=\{siteSettings\.team\}/);
  assert.match(app,/AccountAvatar path=\{isStaff\?profile\?\.avatar_path:''\}/);
@@ -88,3 +88,7 @@ test('admin dashboard lists and edits staff portraits; server validates image pa
  assert.match(edge,/userId===owner\.user_id&&!isOwner/);
  assert.match(edge,/team\.some\(member=>member\.avatarPath===path\)/);
 });
+
+import {accountCropGeometry} from '../src/lib/teamAvatars.js';
+test('square avatar crop geometry preserves photo aspect ratio and bounds',()=>{assert.deepEqual(accountCropGeometry(400,200),{width:2,height:1,left:-.5,top:-0,overflowX:1,overflowY:0});const g=accountCropGeometry(200,400,{zoom:2,x:100,y:0});assert.equal(g.width,2);assert.equal(g.height,4);assert.equal(g.left,-1);assert.equal(g.top,-0);assert.throws(()=>accountCropGeometry(0,400));});
+test('profile avatar editor is compact and does not commit until confirmation',async()=>{const p=await source('src/components/AvatarPicker.jsx');const a=await source('src/components/MyAccountSettings.jsx');assert.match(a,/<AvatarPicker iconOnly/);assert.doesNotMatch(a,/staff-profile-avatar-controls/);assert.match(p,/createCroppedAccountAvatar\(original,frame\)/);assert.match(p,/await onChange\(next\)/);assert.match(p,/showModal\(\)/);});
