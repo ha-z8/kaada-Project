@@ -36,3 +36,5 @@ export function filterIndividualFeedback(rows,{search='',filter='all',order='new
  if(order==='highest'||order==='lowest')items.sort((a,b)=>a.average===null?(b.average===null?0:1):b.average===null?-1:order==='highest'?b.average-a.average:a.average-b.average);
  return items;
 }
+
+export function feedbackReportHighlights(report){const valid=report.results.filter(r=>r.count>0&&Number.isFinite(r.percent));if(!valid.length)return null;return {highest:valid.reduce((a,b)=>b.percent>a.percent?b:a),lowest:valid.reduce((a,b)=>b.percent<a.percent?b:a)};}
