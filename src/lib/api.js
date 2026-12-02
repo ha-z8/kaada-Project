@@ -1,7 +1,7 @@
 import { supabase } from './supabase.js';
 import { sourceLanguage } from './speech.js';
 import { safeSourcePath, safeAudioPath } from './storagePaths.js';
-import { managedAIStatus, requestManagedAI } from './managedAiClient.js';
+import { managedAIStatus, requestManagedAI, requestSubjectDescription } from './managedAiClient.js';
 import {libraryCacheKey,readOfflineSnapshot,saveOfflineSnapshot,listOfflineEdits,overlayOfflineEdits,
  readOfflineAudio,saveOfflineAudio} from './offlineStore.js';
 export async function loadMyRole(userId) {
@@ -271,3 +271,5 @@ export async function addLessonBundle(subjectId, chapters, file, userId) {
     throw error;
   }
 }
+
+export async function generateSubjectDescription(subjectId){const {data,error}=await supabase.auth.getSession();if(error)throw error;return requestSubjectDescription(subjectId,data?.session?.access_token);}

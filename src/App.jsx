@@ -37,7 +37,7 @@ import SidebarNav from './components/SidebarNav.jsx';
 import FeedbackAdmin,{PublicFeedback,FeedbackSyncNotice} from './components/SiteFeedback.jsx';
 import {loadPublicFeedbackForm,rememberPublicFeedbackForm,syncFeedbackQueue} from './lib/feedbackOffline.js';
 import {sidebarLabel} from './lib/sidebarMenu.js';
-import {describeCurriculum,subjectCurriculum,curriculumStats} from './lib/subjectDescription.js';
+import {describeCurriculum,subjectCurriculum,curriculumStats,splitBilingualDescription,joinBilingualDescription,isLegacyExtractiveDescription} from './lib/subjectDescription.js';
 import {readDeviceProgress,writeDeviceProgress} from './lib/deviceProgress.js';
 import {DEFAULT_SITE_SETTINGS,loadSiteSettings,isCurrentSiteOwner} from './lib/siteSettings.js';
 import {getMyProfile,normalizeUsername,usernameLoginEmail} from './lib/accounts.js';
@@ -183,6 +183,7 @@ export default function App() {
   const [subjectTitle,setSubjectTitle] = useState('');
   const [subjectDescription,setSubjectDescription] = useState('');
   const [subjectDescriptionAuto,setSubjectDescriptionAuto]=useState(null);
+  const [descriptionBusy,setDescriptionBusy]=useState(false);
   const [subjectSettingsTab,setSubjectSettingsTab]=useState('general');
   const [editingSubjectId,setEditingSubjectId] = useState(null);
   const [editingLessonTitle,setEditingLessonTitle] = useState('');
@@ -451,9 +452,9 @@ export default function App() {
   const current = activeSections[sectionIndex];
   const lessonStats=useMemo(()=>curriculumStats(activeSections),[activeSections]);
   const editingSubjectStats=useMemo(()=>{const c=subjectCurriculum(library,editingSubjectId);return {...curriculumStats(c.sections),lessons:c.chapters.length};},[library,editingSubjectId]);
-  const importDescription=useMemo(()=>draft?.subject_id?describeCurriculum(subjectCurriculum(library,draft.subject_id,importPreview)):'',[library,draft?.subject_id,importPreview]);
+  const importHasContent=Boolean(draft?.text?.trim().length>=100);
   const importSubject=library.subjects.find(s=>s.id===draft?.subject_id);
-  const shouldUpdateDescription=subjectDescriptionAuto??(!importSubject?.description?.trim()||importSubject.description===describeCurriculum(subjectCurriculum(library,draft?.subject_id)));
+  const shouldUpdateDescription=subjectDescriptionAuto??(!importSubject?.description?.trim()||isLegacyExtractiveDescription(importSubject.description));
   const originalLanguage = sourceLanguage(current?.content_en || '');
   const currentRecordedPath=purpose==='explain'&&!demo&&session?current?.[{mixed:'audio_mixed_path',en:'audio_en_path',ar:'audio_ar_path'}[track]]:null;
   useEffect(()=>{
@@ -849,9 +850,9 @@ export default function App() {
         createdLessons=newLessons;
       } else {
         createdLessons=await api.addLessonBundle(draft.subject_id,chapters,draft.file,session.id);
-        if(shouldUpdateDescription&&importDescription){
-         try{const existing=library.subjects.find(s=>s.id===draft.subject_id);if(existing)await api.updateSubject(existing.id,{title:existing.title,description:importDescription});}
-         catch(e){notifyUser('تم حفظ المنهج، لكن تعذر تحديث وصف المادة. أعد توليده من إعدادات المادة.','warning');}
+        if(shouldUpdateDescription&&importHasContent){
+         try{const result=await api.generateSubjectDescription(draft.subject_id);const existing=library.subjects.find(s=>s.id===draft.subject_id);if(existing)await api.updateSubject(existing.id,{title:existing.title,description:joinBilingualDescription(result.ar,result.en)});}
+         catch(e){notifyUser('تم حفظ المنهج، لكن تعذر توليد الوصف باللغتين. أعد المحاولة من إعدادات المادة.','warning');}
         }
         await refresh();
       }
@@ -1104,7 +1105,7 @@ export default function App() {
           <div className="library-grid">
             {subjects.map(s=><button className={'subject-card '+(subjectId===s.id?'subject-chosen':'')} key={s.id} onClick={()=>setSubjectId(s.id)}>
               <div className="subject-card-top"><span className="subject-card-icon"><BookOpen size={22}/></span><span className="card-count">{library.lessons.filter(l=>l.subject_id===s.id).length} دروس</span></div>
-              <strong>{s.title}</strong><p dir="auto">{s.description||(isStaff?'يُستكمل الوصف بعد استيراد المنهج.':'المناهج والدروس الدراسية')}</p><span className="subject-open">استعراض الدروس <ChevronLeft size={16}/></span>
+              <strong>{s.title}</strong><div className="subject-bilingual-description">{splitBilingualDescription(s.description).ar&&<p lang="ar" dir="rtl">{splitBilingualDescription(s.description).ar}</p>}{splitBilingualDescription(s.description).en&&<p lang="en" dir="ltr">{splitBilingualDescription(s.description).en}</p>}{!s.description&&<p>{isStaff?'يُستكمل الوصف بعد استيراد المنهج.':'المناهج والدروس الدراسية'}</p>}</div><span className="subject-open">استعراض الدروس <ChevronLeft size={16}/></span>
             </button>)}
             {isAdmin&&<button className="create-card" onClick={startNewSubject}><span><Plus size={25}/></span><strong>إضافة مادة جديدة</strong><small>الاسم فقط، والوصف من المنهج بعد رفعه</small></button>}
           </div>
@@ -1228,7 +1229,7 @@ export default function App() {
       <div className="modal-body form-stack curriculum-settings">
        <div className="curriculum-overview"><div><span>الدروس</span><strong>{editingSubjectStats.lessons}</strong></div><div><span>الفقرات</span><strong>{editingSubjectStats.total}</strong></div><div><span>بانتظار الترجمة</span><strong>{editingSubjectStats.missing}</strong></div><div><span>معتمدة</span><strong>{editingSubjectStats.percent}%</strong></div></div>
        <div className="segmented curriculum-tabs" role="group" aria-label="أقسام إعدادات المادة"><button className={subjectSettingsTab==='general'?'is-active':''} onClick={()=>setSubjectSettingsTab('general')}>بيانات المادة</button><button className={subjectSettingsTab==='content'?'is-active':''} onClick={()=>setSubjectSettingsTab('content')}>المناهج والدروس</button>{isAdmin&&<button className={subjectSettingsTab==='danger'?'is-active':''} onClick={()=>setSubjectSettingsTab('danger')}>إدارة متقدمة</button>}</div>
-       {subjectSettingsTab==='general'&&<form className="form-stack" onSubmit={updateSubject}><section className="curriculum-setting-card"><h3><BookOpen size={18}/> المعلومات الأساسية</h3><label>اسم المادة<input required maxLength={120} value={subjectTitle} onChange={e=>setSubjectTitle(e.target.value)}/></label><label>وصف المادة<textarea rows={4} value={subjectDescription} onChange={e=>setSubjectDescription(e.target.value)} dir="auto"/></label><button type="button" className="outline-btn" disabled={saving} onClick={()=>{const description=describeCurriculum(subjectCurriculum(library,editingSubjectId));if(!description)return setError('لا يوجد نص كافٍ في المناهج لتوليد الوصف. ارفع منهجًا قابلًا للقراءة أولًا.');if(!subjectDescription.trim()||window.confirm('استبدال الوصف الحالي بوصف مستخرج من محتوى المناهج؟'))setSubjectDescription(description);}}><Sparkles size={16}/> توليد وصف من المناهج</button><p className="helper-text">يستخرج الوصف من النص المحفوظ على الجهاز، وليس من اسم المادة وحده. يمكن مراجعته وتعديله قبل الحفظ.</p></section><div className="modal-actions"><button type="button" className="outline-btn" onClick={()=>setDialog('')}>إلغاء</button><button className="primary-btn" disabled={saving}><Check size={16}/> حفظ بيانات المادة</button></div></form>}
+       {subjectSettingsTab==='general'&&<form className="form-stack" onSubmit={updateSubject}><section className="curriculum-setting-card"><h3><BookOpen size={18}/> المعلومات الأساسية</h3><label>اسم المادة<input required maxLength={120} value={subjectTitle} onChange={e=>setSubjectTitle(e.target.value)}/></label><label>الوصف بالعربية<textarea rows={4} dir="rtl" lang="ar" value={splitBilingualDescription(subjectDescription).ar} onChange={e=>setSubjectDescription(joinBilingualDescription(e.target.value,splitBilingualDescription(subjectDescription).en))}/></label><label>Course description — English<textarea rows={4} dir="ltr" lang="en" value={splitBilingualDescription(subjectDescription).en} onChange={e=>setSubjectDescription(joinBilingualDescription(splitBilingualDescription(subjectDescription).ar,e.target.value))}/></label>{isAdmin&&<button type="button" className="outline-btn" disabled={saving||descriptionBusy} onClick={async()=>{if(navigator.onLine===false)return setError('توليد وصف جديد يتطلب اتصالًا بالإنترنت. يمكنك تعديل الوصف المحفوظ محليًا.');if(subjectDescription.trim()&&!window.confirm('إعداد وصف جديد باللغتين بدل الوصف الحالي؟'))return;setDescriptionBusy(true);try{const result=await api.generateSubjectDescription(editingSubjectId);setSubjectDescription(joinBilingualDescription(result.ar,result.en));}catch(e){setError(shortError(e))}finally{setDescriptionBusy(false)}}}>{descriptionBusy?<HsaLoader size={16}/>:<Sparkles size={16}/>} {descriptionBusy?'جارٍ تحليل المنهج…':'توليد وصف أكاديمي باللغتين'}</button>}<p className="helper-text">يُصاغ وصف جديد من محتوى المناهج عبر خدمة الذكاء الاصطناعي، وليس اقتباسًا من الكتب. راجعه قبل الحفظ.</p></section><div className="modal-actions"><button type="button" className="outline-btn" onClick={()=>setDialog('')}>إلغاء</button><button className="primary-btn" disabled={saving||descriptionBusy}><Check size={16}/> حفظ بيانات المادة</button></div></form>}
        {subjectSettingsTab==='content'&&<section className="curriculum-setting-card"><h3><FolderOpen size={18}/> المناهج المرتبطة</h3>{library.lessons.filter(l=>l.subject_id===editingSubjectId).map(l=><div className="curriculum-lesson-row" key={l.id}><div><strong dir="auto">{l.title}</strong><small>{library.sections.filter(s=>s.lesson_id===l.id).length} فقرة · {l.is_published?'منشور':'مخفي'}</small></div><button className="outline-btn" onClick={()=>{setDialog('');openLesson(l.id)}}>فتح المنهج <ChevronLeft size={15}/></button></div>)}{!editingSubjectStats.lessons&&<p className="helper-text">لم يُرفع منهج لهذه المادة بعد.</p>}{isAdmin&&<button className="primary-btn" onClick={()=>{setSubjectId(editingSubjectId);startImport()}}><Upload size={16}/> استيراد منهج</button>}</section>}
        {subjectSettingsTab==='danger'&&isAdmin&&<section className="curriculum-setting-card curriculum-danger"><h3><Trash2 size={18}/> حذف المادة</h3><p>حذف المادة يؤدي إلى حذف جميع دروسها وفقراتها نهائيًا. يتطلب اتصالًا بالإنترنت.</p><button className="outline-btn danger-btn" disabled={saving} onClick={async()=>{await deleteSubject();}}>حذف المادة نهائيًا</button></section>}
       </div>
@@ -1250,7 +1251,7 @@ export default function App() {
 
     {isAdmin&&dialog==='subject'&&<Modal title="إضافة مادة دراسية" subtitle="اكتب اسم المادة فقط، ثم أرفق المنهج لإنشاء وصفه." onClose={()=>setDialog('')}>
       <form className="modal-body form-stack" onSubmit={createSubject}><label>اسم المادة<input value={subjectTitle} onChange={e=>setSubjectTitle(e.target.value)} required maxLength={120} placeholder="مثال: بحوث عمليات"/></label>
-        <div className="curriculum-auto-description"><Sparkles size={22}/><div><strong>وصف تلقائي من المنهج</strong><p>بعد استيراد الملف، يقرأ النظام نصه ويستخرج وصفًا من موضوعاته. لا يُنشئ وصفًا افتراضيًا قبل توفر المحتوى.</p></div></div>
+        <div className="curriculum-auto-description"><Sparkles size={22}/><div><strong>وصف تلقائي من المنهج</strong><p>بعد استيراد الملف، تُصاغ نبذة أكاديمية جديدة بالعربية والإنجليزية من محتوى المنهج، دون نسخ عناوينه أو فقراته.</p></div></div>
         <div className="modal-actions"><button type="button" className="outline-btn" onClick={()=>setDialog('')}>إلغاء</button><button className="primary-btn" disabled={saving}>{saving&&<HsaLoader size={16}/>}<Plus size={16}/> إضافة المادة</button></div>
       </form>
     </Modal>}
@@ -1271,7 +1272,7 @@ export default function App() {
           <div className="import-stats"><FileText size={17}/> {draft.file?.name||'نص أُدخل يدويًا'} — {importPreview.length} دروس — {importPreview.reduce((sum,c)=>sum+c.sections.length,0)} فقرات — لغة المصدر {sourceLanguage(draft.text)==='ar'?'العربية':'الإنجليزية'}</div>
           {!draft.pdfStudy&&<label className="checkbox-line"><input type="checkbox" checked={draft.autoChapters} onChange={e=>setDraft({...draft,autoChapters:e.target.checked})}/> اكتشاف الفصول والوحدات والمحاضرات بالعربية أو الإنجليزية تلقائيًا. ويمكن إيقافه لحفظ الملف كدرس واحد.</label>}
           {draft.pdfStudy&&<p className="helper-text">{draft.pdfStudy.totalPages} صفحة · تُحفظ كل فقرة مرتبطة بصفحتها.</p>}
-          <section className="curriculum-setting-card"><h3><Sparkles size={18}/> وصف المادة تلقائيًا</h3>{importDescription?<><p dir="auto" className="curriculum-description-preview">{importDescription}</p><label className="checkbox-line"><input type="checkbox" checked={shouldUpdateDescription} disabled={saving} onChange={e=>setSubjectDescriptionAuto(e.target.checked)}/> {importSubject?.description?.trim()?"تحديث وصف المادة بهذا الوصف المستخرج":"اعتماد الوصف المستخرج عند حفظ المنهج"}</label></>:<p className="helper-text">لم يُستخرج نص كافٍ لتوليد وصف موثوق.</p>}</section><section className="auto-explanation-box">
+          <section className="curriculum-setting-card"><h3><Sparkles size={18}/> وصف المادة تلقائيًا</h3>{importHasContent?<><p className="curriculum-description-preview">ستُصاغ نبذة أكاديمية أصلية بالعربية والإنجليزية بعد حفظ المنهج، باستخدام خدمة التوليد الحالية.</p><label className="checkbox-line"><input type="checkbox" checked={shouldUpdateDescription} disabled={saving} onChange={e=>setSubjectDescriptionAuto(e.target.checked)}/> {importSubject?.description?.trim()?"تحديث وصف المادة باللغتين":"توليد وصف باللغتين عند حفظ المنهج"}</label></>:<p className="helper-text">لم يُستخرج نص كافٍ لتوليد وصف موثوق.</p>}</section><section className="auto-explanation-box">
             <div className="auto-explanation-title"><Languages size={18}/><strong>ترجمة علمية تلقائية مع الشرح</strong></div>
             <p>بعد رفع الملف، يُقسّم النص إلى مقاطع قصيرة متصلة بالمعنى وتُترجم جميع المقاطع إلى العربية تلقائيًا، مع الاحتفاظ بالنص الإنجليزي حرفيًا وبترتيبه. بعد اكتمال الترجمة يبدأ إعداد الشرح باللغتين. في الوضع المدمج تسمع كل مقطع إنجليزيًا، ثم ترجمته العربية مباشرة، ثم المقطع التالي. الترجمات الآلية تحتاج مراجعة للمصطلحات العلمية.</p>
             <div className={'ai-service-status '+(aiReadiness.ready?'ai-service-ready':'ai-service-offline')}>

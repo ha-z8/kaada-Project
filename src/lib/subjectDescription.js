@@ -31,3 +31,7 @@ export function subjectCurriculum(library,id,extra=[]){
  return {chapters:[...lessons.map(l=>({title:l.title,sections:[]})),...extra],sections:(library.sections||[]).filter(s=>ids.has(s.lesson_id))};
 }
 export function curriculumStats(sections){const list=sections||[],total=list.length,translated=list.filter(s=>s.content_ar?.trim()).length,approved=list.filter(s=>s.english_reviewed_at&&s.translation_reviewed_at).length;return {total,translated,approved,missing:total-translated,percent:total?Math.round(approved/total*100):0};}
+
+export function splitBilingualDescription(value){const text=String(value||'').trim();const parts=text.split(/\n\s*\n/u);if(parts.length===2&&/[\u0600-\u06ff]/u.test(parts[0])&&/[a-z]{3,}/i.test(parts[1])&&!/[\u0600-\u06ff]/u.test(parts[1]))return {ar:parts[0],en:parts[1]};return /[\u0600-\u06ff]/u.test(text)?{ar:text,en:''}:{ar:'',en:text};}
+export function joinBilingualDescription(ar,en){return [String(ar||'').trim(),String(en||'').trim()].filter(Boolean).join('\n\n');}
+export function isLegacyExtractiveDescription(value){return /^يتناول المنهج موضوعات من محتواه الدراسي، أبرزها:|^من موضوعات المنهج كما وردت في النص الدراسي:/u.test(String(value||'').trim());}

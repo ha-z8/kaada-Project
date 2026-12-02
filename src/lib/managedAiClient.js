@@ -38,3 +38,5 @@ export async function requestManagedAI({mode,sectionId,level='intermediate',acce
   }
   return data;
 }
+
+export async function requestSubjectDescription(subjectId,accessToken,fetcher=fetch){if(!subjectId||!accessToken)throw Error('سجّل الدخول بحساب مشرف أولًا.');const res=await fetcher(ACADEMIC_AI_URL+'/describe-subject',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+accessToken},body:JSON.stringify({subject_id:subjectId,allow_external_processing:true}),cache:'no-store',signal:AbortSignal.timeout(110000)});const data=await res.json().catch(()=>null);if(!res.ok)throw Error(data?.message||'تعذر توليد الوصف.');const ar=data?.description?.ar,en=data?.description?.en;if(typeof ar!=='string'||typeof en!=='string'||!ar.trim()||!en.trim())throw Error('لم تصل نبذة مكتملة باللغتين.');return {ar:ar.trim(),en:en.trim()};}
