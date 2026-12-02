@@ -86,7 +86,8 @@ test('teaching role is server-limited to academic corrections, without manage/im
  assert.match(headings,/teacher_lesson_guard/);
  assert.match(app,/const isTeacher=Boolean\(session\)&&role==='teacher'/);
  assert.match(app,/const canReview=isStaff/);
- assert.match(app,/\{isAdmin&&<button className="outline-btn danger-btn"[^>]*onClick=\{deleteSubject\}/);
+ assert.match(app,/\{subjectSettingsTab==='danger'&&isAdmin&&<section[\s\S]*?onClick=\{async\(\)=>\{await deleteSubject\(\);\}\}/);
+ assert.match(app,/const deleteSubject = async\(\)=>\{\s*if\(!isAdmin\|\|!subjectId\)return;/);
  assert.match(app,/\{canReview&&dialog==='edit'/);
 });
 
