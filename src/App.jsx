@@ -34,7 +34,8 @@ import {queueOfflineEdit,clearStaffSnapshots,readOfflineSnapshot,saveOfflineSnap
 import AboutPage from './components/AboutPage.jsx';
 import SiteSettingsPage from './components/SiteSettingsPage.jsx';
 import SidebarNav from './components/SidebarNav.jsx';
-import FeedbackAdmin,{PublicFeedback,loadFeedbackForm} from './components/SiteFeedback.jsx';
+import FeedbackAdmin,{PublicFeedback,FeedbackSyncNotice} from './components/SiteFeedback.jsx';
+import {loadPublicFeedbackForm,rememberPublicFeedbackForm,syncFeedbackQueue} from './lib/feedbackOffline.js';
 import {sidebarLabel} from './lib/sidebarMenu.js';
 import {readDeviceProgress,writeDeviceProgress} from './lib/deviceProgress.js';
 import {DEFAULT_SITE_SETTINGS,loadSiteSettings,isCurrentSiteOwner} from './lib/siteSettings.js';
@@ -282,7 +283,8 @@ export default function App() {
   const isSiteOwner=isAdmin&&ownerAccess;
   const publicPages=siteSettings.publicPages;
   const [feedbackForm,setFeedbackForm]=useState(null);
-  useEffect(()=>{if(!supabase)return;let alive=true;const load=()=>loadFeedbackForm().then(f=>{if(alive)setFeedbackForm(f)}).catch(()=>{if(alive)setFeedbackForm(null)});void load();const timer=setInterval(load,45000);window.addEventListener('focus',load);window.addEventListener('online',load);return()=>{alive=false;clearInterval(timer);window.removeEventListener('focus',load);window.removeEventListener('online',load)}},[session?.id,isAdmin]);
+  useEffect(()=>{if(!supabase)return;let alive=true;const load=()=>{void loadPublicFeedbackForm().then(f=>{if(alive)setFeedbackForm(f)}).catch(()=>{if(alive)setFeedbackForm(null)});void syncFeedbackQueue().catch(()=>{});};load();const timer=setInterval(load,45000);window.addEventListener('focus',load);window.addEventListener('online',load);return()=>{alive=false;clearInterval(timer);window.removeEventListener('focus',load);window.removeEventListener('online',load)}},[session?.id,isAdmin]);
+  const feedbackChanged=f=>{setFeedbackForm(f?.published?f:null);void rememberPublicFeedbackForm(f);};
   const feedbackVisible=Boolean(feedbackForm?.published);
   const publicAllowed=page=>page==='feedback'?feedbackVisible:page==='feedback-admin'?isAdmin:isStaff||publicPages.includes(page);
   useEffect(()=>{if(screen==='feedback-admin'&&!isAdmin)setScreen(siteSettings.homePage);},[screen,isAdmin,siteSettings.homePage]);
@@ -1043,9 +1045,10 @@ export default function App() {
         </div>
       </header>
       <main className="page-content">
+        <FeedbackSyncNotice/>
         {isAdmin&&screen==='incidents'&&<IncidentCenter/>}
-        {isAdmin&&screen==='feedback-admin'&&<FeedbackAdmin onFormChange={setFeedbackForm}/>}
-        {screen==='feedback'&&(feedbackVisible?<PublicFeedback key={feedbackForm.version} form={feedbackForm} onBack={()=>setScreen(siteSettings.homePage)} onRefresh={()=>loadFeedbackForm().then(setFeedbackForm).catch(()=>setFeedbackForm(null))}/>:<div className="feedback-card"><h2>التقييم غير متاح حاليًا</h2><button className="outline-btn" onClick={()=>setScreen(siteSettings.homePage)}>العودة إلى المكتبة</button></div>)}
+        {isAdmin&&screen==='feedback-admin'&&<FeedbackAdmin key={session.id} userId={session.id} onFormChange={feedbackChanged}/>}
+        {screen==='feedback'&&(feedbackVisible?<PublicFeedback key={feedbackForm.version} form={feedbackForm} onBack={()=>setScreen(siteSettings.homePage)} onRefresh={()=>loadPublicFeedbackForm().then(setFeedbackForm).catch(()=>{})}/>:<div className="feedback-card"><h2>التقييم غير متاح حاليًا</h2><button className="outline-btn" onClick={()=>setScreen(siteSettings.homePage)}>العودة إلى المكتبة</button></div>)}
         {isAdmin&&screen==='accounts'&&<AccountManager currentUserId={session?.id} isSiteOwner={isSiteOwner} onNotify={notify}
           teamPhotos={siteSettings.team}
           onOwnAccountUpdated={async()=>{if(session?.id)setProfile(await getMyProfile(session.id))}}/>}

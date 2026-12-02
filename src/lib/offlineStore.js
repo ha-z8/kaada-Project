@@ -60,6 +60,16 @@ export async function saveOfflineSnapshot(key,value){
  return value;
 }
 export async function removeOfflineSnapshot(key){await del('snapshots',key)}
+export async function listOfflineSnapshots(prefix){return (await all('snapshots')).filter(row=>String(row.key).startsWith(prefix));}
+export async function createOfflineSnapshotOnce(key,value){
+ const db=await openOfflineDatabase();
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction('snapshots','readwrite'),store=tx.objectStore('snapshots');let result;
+  tx.oncomplete=()=>{changed();resolve(result)};tx.onabort=()=>reject(tx.error||Error('تعذّر حفظ البيانات على الجهاز.'));
+  const req=store.get(key);
+  req.onsuccess=()=>{if(req.result){result=req.result.value;return;}result=value;store.add({key,value,savedAt:Date.now()});};
+ });
+}
 /** Offline audio is stored per authenticated account, not in the public service-worker cache. */
 export function offlineAudioKey(userId,path){
  if(!userId||!path||typeof path!=='string')throw Error('مفتاح التسجيل المحلي غير صالح.');
@@ -105,6 +115,7 @@ export async function clearStaffSnapshots(userId){
   removeOfflineSnapshot('accounts:admin:'+userId),
   removeOfflineSnapshot('site-owner:'+userId),
   removeOfflineSnapshot('site-edit-permissions:'+userId),
+  removeOfflineSnapshot('feedback:staff:'+userId),removeOfflineSnapshot('feedback:staff-draft:'+userId),
   clearStaffAudio(userId),clearDocumentAttachmentSnapshots(userId)
  ]);
  try{localStorage.removeItem('hsa-offline-role:'+userId)}catch{}

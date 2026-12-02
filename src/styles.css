@@ -2320,3 +2320,5 @@ input,select,textarea{max-width:100%;min-width:0}
  body:has(.feedback-report) .feedback-report-footer{color:#555!important;margin-top:14px}
  body:has(.feedback-report) .feedback-report .response-center{display:none!important}
 }
+
+.feedback-sync-notice{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border:1px solid var(--line);border-inline-start:3px solid #b08551;border-radius:10px;padding:12px 15px;background:var(--surface);color:var(--text);margin-bottom:12px;font-size:12px}.feedback-sync-notice strong{font-size:13px}.feedback-sync-notice p{margin:4px 0;color:var(--muted);line-height:1.8}.survey-page>.feedback-sync-notice{margin:0}
