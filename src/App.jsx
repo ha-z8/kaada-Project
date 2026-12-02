@@ -37,6 +37,7 @@ import SidebarNav from './components/SidebarNav.jsx';
 import FeedbackAdmin,{PublicFeedback,FeedbackSyncNotice} from './components/SiteFeedback.jsx';
 import {loadPublicFeedbackForm,rememberPublicFeedbackForm,syncFeedbackQueue} from './lib/feedbackOffline.js';
 import {sidebarLabel} from './lib/sidebarMenu.js';
+import {describeCurriculum,subjectCurriculum,curriculumStats} from './lib/subjectDescription.js';
 import {readDeviceProgress,writeDeviceProgress} from './lib/deviceProgress.js';
 import {DEFAULT_SITE_SETTINGS,loadSiteSettings,isCurrentSiteOwner} from './lib/siteSettings.js';
 import {getMyProfile,normalizeUsername,usernameLoginEmail} from './lib/accounts.js';
@@ -181,6 +182,8 @@ export default function App() {
   const [dialog,setDialog] = useState('');
   const [subjectTitle,setSubjectTitle] = useState('');
   const [subjectDescription,setSubjectDescription] = useState('');
+  const [subjectDescriptionAuto,setSubjectDescriptionAuto]=useState(null);
+  const [subjectSettingsTab,setSubjectSettingsTab]=useState('general');
   const [editingSubjectId,setEditingSubjectId] = useState(null);
   const [editingLessonTitle,setEditingLessonTitle] = useState('');
   const [importWarnings,setImportWarnings] = useState([]);
@@ -446,6 +449,11 @@ export default function App() {
     return draft.autoChapters?detectChapters(draft.text,draft.title):[{title:draft.title||'درس',sections:splitIntoSections(draft.text)}];
   },[draft?.text,draft?.title,draft?.autoChapters,draft?.file,draft?.pdfStudy]);
   const current = activeSections[sectionIndex];
+  const lessonStats=useMemo(()=>curriculumStats(activeSections),[activeSections]);
+  const editingSubjectStats=useMemo(()=>{const c=subjectCurriculum(library,editingSubjectId);return {...curriculumStats(c.sections),lessons:c.chapters.length};},[library,editingSubjectId]);
+  const importDescription=useMemo(()=>draft?.subject_id?describeCurriculum(subjectCurriculum(library,draft.subject_id,importPreview)):'',[library,draft?.subject_id,importPreview]);
+  const importSubject=library.subjects.find(s=>s.id===draft?.subject_id);
+  const shouldUpdateDescription=subjectDescriptionAuto??(!importSubject?.description?.trim()||importSubject.description===describeCurriculum(subjectCurriculum(library,draft?.subject_id)));
   const originalLanguage = sourceLanguage(current?.content_en || '');
   const currentRecordedPath=purpose==='explain'&&!demo&&session?current?.[{mixed:'audio_mixed_path',en:'audio_en_path',ar:'audio_ar_path'}[track]]:null;
   useEffect(()=>{
@@ -621,30 +629,34 @@ export default function App() {
     if(current)void saveLocation(lessonId,current.id,track,n);
   };
 
+  const startNewSubject=()=>{setSubjectTitle('');setSubjectDescription('');setDialog('subject');};
+  const startImport=()=>{setDraft(null);setSubjectDescriptionAuto(null);setImportWarnings([]);setDialog('import');};
   const createSubject = async e=>{
     e.preventDefault();
     if(!isAdmin)return setError('إدارة المواد متاحة للمشرف فقط.');
     if(!subjectTitle.trim())return;
+    if(library.subjects.some(s=>s.title.trim().toLocaleLowerCase()===subjectTitle.trim().toLocaleLowerCase()))return setError('توجد مادة بهذا الاسم بالفعل. افتحها بدلًا من تكرارها.');
     setSaving(true);
     try {
       let queued=false;
       let subject;
-      if(demo)subject={id:makeId(),title:subjectTitle.trim(),description:subjectDescription.trim()};
+      if(demo)subject={id:makeId(),title:subjectTitle.trim(),description:''};
       else if(navigator.onLine===false){
-       subject={id:crypto.randomUUID(),title:subjectTitle.trim(),description:subjectDescription.trim()};
+       subject={id:crypto.randomUUID(),title:subjectTitle.trim(),description:''};
        await queueOfflineEdit({userId:session.id,entity:'subjects:create',recordId:subject.id,
         patch:{title:subject.title,description:subject.description},base:{}});
        queued=true;
-      }else subject=await api.addSubject(subjectTitle.trim(),subjectDescription.trim());
+      }else subject=await api.addSubject(subjectTitle.trim(),'');
       if(demo||queued)setLibrary(prev=>({...prev,subjects:[...prev.subjects,{...subject,offline_pending:queued}]}));
       else await refresh();
       setSubjectId(subject.id);setSubjectTitle('');setSubjectDescription('');setDialog('');setScreen('home');
-      notify(queued?'تم الحفظ. ستتم المزامنة عند عودة الاتصال.':'تمت إضافة المادة بنجاح.');
+      notify(queued?'حُفظت المادة محليًا وستتم المزامنة عند عودة الاتصال.':'تم إنشاء المادة. ارفع المنهج لتوليد وصفه تلقائيًا.');
+       if(!queued&&!demo){setDraft(null);setSubjectDescriptionAuto(null);setImportWarnings([]);setDialog('import');}
     }catch(e){setError(shortError(e))}finally{setSaving(false)}
   };
   const startSubjectEdit=(item)=>{
-    if(!canReview)return;
-    setEditingSubjectId(item.id);setSubjectTitle(item.title);setSubjectDescription(item.description||'');setDialog('subject-edit');
+    if(!canReview||!item)return;
+    setSubjectSettingsTab('general');setEditingSubjectId(item.id);setSubjectTitle(item.title);setSubjectDescription(item.description||'');setDialog('subject-edit');
   };
   const updateSubject = async e=>{
     e.preventDefault();if(!canReview||!editingSubjectId)return;
@@ -669,7 +681,7 @@ export default function App() {
     if(!window.confirm('هل تريد حذف هذه المادة و'+count+' من دروسها وفقراتها نهائيًا؟ لا يمكن التراجع.'))return;
     setSaving(true);
     try{await api.deleteSubject(subjectId);setSubjectId(null);setLessonId(null);
-      await refresh();notify('حُذفت المادة ودروسها من المكتبة.');
+      await refresh();setDialog('');notify('حُذفت المادة ودروسها من المكتبة.');
     }catch(e){setError(shortError(e))}finally{setSaving(false)}
   };
   const renameLesson=async e=>{
@@ -690,13 +702,14 @@ export default function App() {
     if(navigator.onLine===false)return setError('يتطلب حذف الدروس اتصالًا بالإنترنت.');
     if(!window.confirm('حذف الدرس وكل فقراته نهائيًا؟'))return;
     setSaving(true);try{await api.deleteLesson(activeLesson.id);setLessonId(null);
-      await refresh();setScreen('home');notify('حُذف الدرس.');
+      await refresh();setDialog('');setScreen('home');notify('حُذف الدرس.');
     }catch(e){setError(shortError(e))}finally{setSaving(false)}
   };
   const selectFile = async e=>{
     if(!isAdmin)return setError('استيراد الملفات من صلاحيات المشرف فقط.');
     const file=e.target.files?.[0];e.target.value='';
     if(!file)return;
+    setSubjectDescriptionAuto(null);
     setSaving(true);
     try{
       const pdfStudy=supportedImportType(file)==='pdf'?await extractPdfStudy(file):null;
@@ -836,6 +849,10 @@ export default function App() {
         createdLessons=newLessons;
       } else {
         createdLessons=await api.addLessonBundle(draft.subject_id,chapters,draft.file,session.id);
+        if(shouldUpdateDescription&&importDescription){
+         try{const existing=library.subjects.find(s=>s.id===draft.subject_id);if(existing)await api.updateSubject(existing.id,{title:existing.title,description:importDescription});}
+         catch(e){notifyUser('تم حفظ المنهج، لكن تعذر تحديث وصف المادة. أعد توليده من إعدادات المادة.','warning');}
+        }
         await refresh();
       }
       setSubjectId(draft.subject_id);setDraft(null);setDialog('');setLessonId(createdLessons[0].id);setSectionIndex(0);setDocumentMode('original');
@@ -1007,7 +1024,7 @@ export default function App() {
             setScreen(pageId);setDrawer(false);
           }}
           onSubject={id=>{setSubjectId(id);setScreen('home');setDrawer(false)}}
-          onNewSubject={()=>{setDialog('subject');setDrawer(false)}}
+          onNewSubject={()=>{startNewSubject();setDrawer(false)}}
         />
       </div>
       <div className="sidebar-footer">
@@ -1042,7 +1059,7 @@ export default function App() {
           {isStaff&&<span className={'role-pill '+(isAdmin?'role-admin':'role-teacher')}><ShieldCheck size={14}/>{isAdmin?'مشرف':'عضو هيئة التدريس'}</span>}
           {!isStaff&&configured&&<button type="button" className="staff-entry-btn" onClick={()=>setStaffLogin(true)} aria-label="دخول المشرفين وهيئة التدريس" title="دخول المشرفين وهيئة التدريس"><ShieldCheck size={15}/><span>دخول المشرفين وهيئة التدريس</span></button>}
           <button className="icon-btn" onClick={()=>setTheme(t=>t==='light'?'dark':'light')} aria-label="تغيير المظهر" title="تغيير المظهر">{theme==='light'?<Moon size={19}/>:<Sun size={19}/>}</button>
-          {isAdmin&&<button className="top-add" onClick={()=>setDialog('subject')}><Plus size={17}/><span>مادة جديدة</span></button>}
+          {isAdmin&&<button className="top-add" onClick={startNewSubject}><Plus size={17}/><span>مادة جديدة</span></button>}
         </div>
       </header>
       <main className="page-content">
@@ -1087,20 +1104,20 @@ export default function App() {
           <div className="library-grid">
             {subjects.map(s=><button className={'subject-card '+(subjectId===s.id?'subject-chosen':'')} key={s.id} onClick={()=>setSubjectId(s.id)}>
               <div className="subject-card-top"><span className="subject-card-icon"><BookOpen size={22}/></span><span className="card-count">{library.lessons.filter(l=>l.subject_id===s.id).length} دروس</span></div>
-              <strong>{s.title}</strong><p>{s.description||'ملفات وملاحظات المادة الدراسية'}</p><span className="subject-open">استعراض الدروس <ChevronLeft size={16}/></span>
+              <strong>{s.title}</strong><p dir="auto">{s.description||(isStaff?'يُستكمل الوصف بعد استيراد المنهج.':'المناهج والدروس الدراسية')}</p><span className="subject-open">استعراض الدروس <ChevronLeft size={16}/></span>
             </button>)}
-            {isAdmin&&<button className="create-card" onClick={()=>setDialog('subject')}><span><Plus size={25}/></span><strong>إضافة مادة جديدة</strong><small>أنشئ مادة تظهر للمستخدمين</small></button>}
+            {isAdmin&&<button className="create-card" onClick={startNewSubject}><span><Plus size={25}/></span><strong>إضافة مادة جديدة</strong><small>الاسم فقط، والوصف من المنهج بعد رفعه</small></button>}
           </div>
           {subjectId&&<section className="lessons-panel">
             <div className="section-bar compact"><div><h2>دروس {parentTitle(library,subjectId)}</h2><p className="subtle">اختر درسًا للقراءة والاستماع.</p></div>
-              {canReview&&<div className="admin-actions">{isAdmin&&<button className="outline-btn" onClick={()=>setDialog('import')}><Upload size={16}/> استيراد درس</button>}<button className="outline-btn" onClick={()=>startSubjectEdit(library.subjects.find(s=>s.id===subjectId))}><Pencil size={15}/> تدقيق بيانات المادة</button>{isAdmin&&<button className="outline-btn danger-btn" disabled={saving} onClick={deleteSubject}><Trash2 size={15}/> حذف المادة</button>}</div>}</div>
+              {canReview&&<div className="admin-actions">{isAdmin&&<button className="outline-btn" onClick={startImport}><Upload size={16}/> استيراد درس</button>}<button className="outline-btn" onClick={()=>startSubjectEdit(library.subjects.find(s=>s.id===subjectId))}><Settings2 size={15}/> إعدادات المادة</button></div>}</div>
             {isStaff&&<div className="lesson-visibility-filters segmented" role="group" aria-label="عرض المناهج">{[['all','الكل'],['published','المعروضة'],['hidden','غير المعروضة']].map(([id,label])=><button key={id} className={visibilityFilter===id?'is-active':''} onClick={()=>setVisibilityFilter(id)}>{label}</button>)}</div>}
             {lessons.length? <div className="lesson-list">{lessons.map((lesson,i)=>{
               const total=library.sections.filter(s=>s.lesson_id===lesson.id).length;
               const p=library.progress.find(p=>p.lesson_id===lesson.id);
               return <div className="lesson-visibility-row" key={lesson.id}><button className="lesson-item" onClick={()=>openLesson(lesson.id)}>
                 <span className="lesson-number">{String(i+1).padStart(2,'0')}</span><div className="lesson-details"><strong dir="auto">{lesson.title}</strong><span>{total} فقرة {p?'• آخر موضع محفوظ':''}{isStaff?' • '+(lesson.is_published?'معروض':'غير معروض'):''}</span></div><span className="lesson-read">ابدأ الدراسة <ChevronLeft size={18}/></span>
-              </button>{isAdmin&&<button className="outline-btn" disabled={!!visibilityBusy} onClick={()=>changeVisibility(lesson)}>{visibilityBusy===lesson.id?'جارٍ التحديث…':lesson.is_published?'إخفاء':'نشر'}</button>}</div>})}</div>:<div className="no-lessons"><FileText size={34}/><strong>لا توجد دروس في هذه المادة بعد</strong><p>{isAdmin?'ارفع ملف PDF أو Word أو TXT لتظهر الدروس للطلاب.':'لم ينشر المشرف دروسًا في هذه المادة بعد.'}</p>{isAdmin&&<button className="primary-btn" onClick={()=>setDialog('import')}><Upload size={16}/> استيراد أول درس</button>}</div>}
+              </button>{isAdmin&&<button className="outline-btn" disabled={!!visibilityBusy} onClick={()=>changeVisibility(lesson)}>{visibilityBusy===lesson.id?'جارٍ التحديث…':lesson.is_published?'إخفاء':'نشر'}</button>}</div>})}</div>:<div className="no-lessons"><FileText size={34}/><strong>لا توجد دروس في هذه المادة بعد</strong><p>{isAdmin?'ارفع ملف PDF أو Word أو TXT لتظهر الدروس للطلاب.':'لم ينشر المشرف دروسًا في هذه المادة بعد.'}</p>{isAdmin&&<button className="primary-btn" onClick={startImport}><Upload size={16}/> استيراد أول درس</button>}</div>}
           </section>}
         </>}
 
@@ -1113,24 +1130,14 @@ export default function App() {
           <div className="reader-breadcrumb"><button onClick={()=>setScreen('home')}>المواد الدراسية</button><ChevronLeft size={15}/><span>{parentTitle(library,activeLesson.subject_id)}</span><ChevronLeft size={15}/><strong dir="auto">{activeLesson.title}</strong></div>
           <div className="reader-top">
             <div><div className="eyebrow">وضع المذاكرة <span className="small-circle"/> {parentTitle(library,activeLesson.subject_id)}</div><h1 dir="auto">{activeLesson.title}</h1><p>اقرأ المنهج الأصلي واستمع إليه، أو افتح الشرح.</p></div>
-            {canReview&&<details className="reader-management"><summary>إدارة المنهج</summary><div className="reader-actions">
-              {isAdmin&&<button className="outline-btn" onClick={()=>{setConsent(false);setDialog('generate')}}><Sparkles size={16}/> توليد شرح تلقائي</button>}
-              
-              {isAdmin&&<button className="outline-btn" onClick={()=>{setConsent(false);setBulkIncludeExplanations(false);setBulkReplaceTranslation(false);setDialog('generate-lesson')}}><Languages size={16}/> ترجمة الدرس كاملًا</button>}
-              {isAdmin&&<button className="outline-btn" onClick={()=>{setConsent(false);setBulkIncludeExplanations(true);setBulkReplaceTranslation(false);setDialog('generate-lesson')}}><Sparkles size={16}/> شرح فقرات الدرس</button>}
-              {isAdmin&&<button className="outline-btn" onClick={()=>{setConsent(false);setDialog('translate-one')}} disabled={!current}><Languages size={16}/> تحسين ترجمة الفقرة</button>}
-              <button className="outline-btn" onClick={editSection} disabled={!current}><Pencil size={16}/> تعديل الفقرة</button>
-              {canReview&&<button className="outline-btn" onClick={()=>{setEditingLessonTitle(activeLesson.title);setDialog('lesson-edit')}}><Pencil size={15}/> اسم الدرس</button>}
-              {isAdmin&&<button className="outline-btn" disabled={!!visibilityBusy} onClick={()=>changeVisibility(activeLesson)}>{activeLesson.is_published?'إخفاء المنهج':'نشر المنهج'}</button>}
-              {isAdmin&&<button className="outline-btn danger-btn" onClick={deleteLesson}><Trash2 size={15}/> حذف الدرس</button>}
-            </div></details>}
+            {canReview&&<button className="outline-btn curriculum-settings-trigger" onClick={()=>setDialog('lesson-settings')}><Settings2 size={17}/> إعدادات المنهج</button>}
           </div>
           <div className="document-mode-tabs segmented" role="group" aria-label="طريقة عرض المنهج">
             <button className={documentMode==='original'?'is-active':''} onClick={()=>{stop();setDocumentMode('original')}}>المنهج الأصلي</button>
             <button className={documentMode==='sections'?'is-active':''} onClick={()=>{stop();setPurpose('explain');setTrack(explainMode);setDocumentMode('sections')}}>الشرح</button>
             {canReview&&<button className={documentMode==='review'?'is-active':''} onClick={()=>{stop();setDocumentMode('review')}}>التدقيق والاعتماد</button>}
           </div>
-          {documentMode==='review'&&canReview?<AcademicReviewCenter key={activeLesson.id} sections={activeSections} onSave={async(id,patch)=>{await api.saveAcademicReview(id,patch);await refresh();}} onDelete={!demo?async id=>{if(!canReview)throw Error('لا تملك صلاحية حذف الفقرات.');await api.deleteAcademicSection(id);await refresh();}:undefined} onTranslate={isAdmin&&!demo?api.translateSection:undefined} onOriginal={()=>setDocumentMode('original')}/>:documentMode==='original'?<OriginalDocumentReader key={activeLesson.id+':'+(session?.id||'public')} lesson={activeLesson} sections={activeSections} userId={isStaff?session?.id:null} isAdmin={isAdmin&&!demo}
+          {documentMode==='review'&&canReview?<AcademicReviewCenter key={activeLesson.id} sections={activeSections} onSave={async(id,patch)=>{const base=library.sections.find(s=>s.id===id);const result=await saveOrQueueEdit({userId:session?.id,entity:'sections',recordId:id,patch,base,send:()=>api.saveAcademicReview(id,patch)});if(result.status==='queued')setLibrary(prev=>({...prev,sections:prev.sections.map(s=>s.id===id?{...s,...patch,offline_pending:true}:s)}));else await refresh();return result;}} onDelete={!demo?async id=>{if(!canReview)throw Error('لا تملك صلاحية حذف الفقرات.');await api.deleteAcademicSection(id);await refresh();}:undefined} onTranslate={isAdmin&&!demo?api.translateSection:undefined} onOriginal={()=>setDocumentMode('original')}/>:documentMode==='original'?<OriginalDocumentReader key={activeLesson.id+':'+(session?.id||'public')} lesson={activeLesson} sections={activeSections} userId={isStaff?session?.id:null} isAdmin={isAdmin&&!demo}
             speed={speed} volume={listeningVolume} voices={{ar:effectiveArVoice,en:effectiveEnVoice}} voiceGroups={{ar:arVoiceGroups,en:enVoiceGroups}} onSpeedChange={setAudioSpeed} onVoiceChange={(lang,id)=>lang==='ar'?setSelectedArVoice(id):setSelectedEnVoice(id)} onVolumeChange={setListeningVolume} onRefreshVoices={()=>{retryOnlineVoices();setInstalledVoices(getAvailableVoices())}} onSections={()=>{stop();setPurpose('explain');setTrack(explainMode);setDocumentMode('sections')}} onExplain={id=>{const found=library.sections.find(s=>s.id===id);if(found)openLesson(found.lesson_id,id)}} onTranslateMissing={isAdmin&&!demo?()=>{setConsent(false);setBulkIncludeExplanations(false);setBulkReplaceTranslation(false);setDialog('generate-lesson')}:undefined}/>:<>
           <ReaderAdvancedSearch library={library} activeLessonId={lessonId}
            onOpenResult={(targetLessonId,targetSectionId)=>{
@@ -1217,12 +1224,22 @@ export default function App() {
     </div>
 
 
-    {canReview&&dialog==='subject-edit'&&<Modal title="تعديل المادة" subtitle="يظهر التعديل لكل مستخدمي المنصة." onClose={()=>setDialog('')}>
-      <form className="modal-body form-stack" onSubmit={updateSubject}>
-        <label>اسم المادة<input required value={subjectTitle} onChange={e=>setSubjectTitle(e.target.value)}/></label>
-        <label>الوصف<textarea rows={3} value={subjectDescription} onChange={e=>setSubjectDescription(e.target.value)}/></label>
-        <div className="modal-actions"><button type="button" className="outline-btn" onClick={()=>setDialog('')}>إلغاء</button><button className="primary-btn" disabled={saving}><Check size={16}/> حفظ</button></div>
-      </form>
+    {canReview&&dialog==='subject-edit'&&<Modal wide title="إعدادات المادة" subtitle={subjectTitle} onClose={()=>setDialog('')}>
+      <div className="modal-body form-stack curriculum-settings">
+       <div className="curriculum-overview"><div><span>الدروس</span><strong>{editingSubjectStats.lessons}</strong></div><div><span>الفقرات</span><strong>{editingSubjectStats.total}</strong></div><div><span>بانتظار الترجمة</span><strong>{editingSubjectStats.missing}</strong></div><div><span>معتمدة</span><strong>{editingSubjectStats.percent}%</strong></div></div>
+       <div className="segmented curriculum-tabs" role="group" aria-label="أقسام إعدادات المادة"><button className={subjectSettingsTab==='general'?'is-active':''} onClick={()=>setSubjectSettingsTab('general')}>بيانات المادة</button><button className={subjectSettingsTab==='content'?'is-active':''} onClick={()=>setSubjectSettingsTab('content')}>المناهج والدروس</button>{isAdmin&&<button className={subjectSettingsTab==='danger'?'is-active':''} onClick={()=>setSubjectSettingsTab('danger')}>إدارة متقدمة</button>}</div>
+       {subjectSettingsTab==='general'&&<form className="form-stack" onSubmit={updateSubject}><section className="curriculum-setting-card"><h3><BookOpen size={18}/> المعلومات الأساسية</h3><label>اسم المادة<input required maxLength={120} value={subjectTitle} onChange={e=>setSubjectTitle(e.target.value)}/></label><label>وصف المادة<textarea rows={4} value={subjectDescription} onChange={e=>setSubjectDescription(e.target.value)} dir="auto"/></label><button type="button" className="outline-btn" disabled={saving} onClick={()=>{const description=describeCurriculum(subjectCurriculum(library,editingSubjectId));if(!description)return setError('لا يوجد نص كافٍ في المناهج لتوليد الوصف. ارفع منهجًا قابلًا للقراءة أولًا.');if(!subjectDescription.trim()||window.confirm('استبدال الوصف الحالي بوصف مستخرج من محتوى المناهج؟'))setSubjectDescription(description);}}><Sparkles size={16}/> توليد وصف من المناهج</button><p className="helper-text">يستخرج الوصف من النص المحفوظ على الجهاز، وليس من اسم المادة وحده. يمكن مراجعته وتعديله قبل الحفظ.</p></section><div className="modal-actions"><button type="button" className="outline-btn" onClick={()=>setDialog('')}>إلغاء</button><button className="primary-btn" disabled={saving}><Check size={16}/> حفظ بيانات المادة</button></div></form>}
+       {subjectSettingsTab==='content'&&<section className="curriculum-setting-card"><h3><FolderOpen size={18}/> المناهج المرتبطة</h3>{library.lessons.filter(l=>l.subject_id===editingSubjectId).map(l=><div className="curriculum-lesson-row" key={l.id}><div><strong dir="auto">{l.title}</strong><small>{library.sections.filter(s=>s.lesson_id===l.id).length} فقرة · {l.is_published?'منشور':'مخفي'}</small></div><button className="outline-btn" onClick={()=>{setDialog('');openLesson(l.id)}}>فتح المنهج <ChevronLeft size={15}/></button></div>)}{!editingSubjectStats.lessons&&<p className="helper-text">لم يُرفع منهج لهذه المادة بعد.</p>}{isAdmin&&<button className="primary-btn" onClick={()=>{setSubjectId(editingSubjectId);startImport()}}><Upload size={16}/> استيراد منهج</button>}</section>}
+       {subjectSettingsTab==='danger'&&isAdmin&&<section className="curriculum-setting-card curriculum-danger"><h3><Trash2 size={18}/> حذف المادة</h3><p>حذف المادة يؤدي إلى حذف جميع دروسها وفقراتها نهائيًا. يتطلب اتصالًا بالإنترنت.</p><button className="outline-btn danger-btn" disabled={saving} onClick={async()=>{await deleteSubject();}}>حذف المادة نهائيًا</button></section>}
+      </div>
+    </Modal>}
+    {canReview&&dialog==='lesson-settings'&&activeLesson&&<Modal wide title="إعدادات المنهج" subtitle={activeLesson.title} onClose={()=>setDialog('')}>
+      <div className="modal-body form-stack curriculum-settings">
+       <div className="curriculum-overview"><div><span>الفقرات</span><strong>{lessonStats.total}</strong></div><div><span>مترجمة</span><strong>{lessonStats.translated}</strong></div><div><span>ترجمة ناقصة</span><strong>{lessonStats.missing}</strong></div><div><span>معتمدة</span><strong>{lessonStats.percent}%</strong></div></div>
+       <section className="curriculum-setting-card"><h3><BookOpen size={18}/> معلومات المنهج والنشر</h3><div className="curriculum-lesson-row"><div><strong dir="auto">{activeLesson.title}</strong><small>{activeLesson.is_published?'منشور للمستخدمين':'مخفي عن المستخدمين'}</small></div><button className="outline-btn" onClick={()=>{setEditingLessonTitle(activeLesson.title);setDialog('lesson-edit')}}><Pencil size={15}/> تعديل الاسم</button></div>{isAdmin&&<button className="outline-btn" disabled={!!visibilityBusy} onClick={()=>changeVisibility(activeLesson)}>{activeLesson.is_published?<EyeOff size={16}/>:<Eye size={16}/>} {activeLesson.is_published?'إخفاء المنهج':'نشر المنهج'}</button>}</section>
+       <section className="curriculum-setting-card"><h3><Languages size={18}/> إدارة الفقرات والترجمة</h3><p>راجع النص الأصلي والترجمة والشرح من مكان واحد.</p><div className="curriculum-action-grid"><button className="outline-btn" onClick={()=>{stop();setDocumentMode('review');setDialog('')}}><ShieldCheck size={17}/> التدقيق والاعتماد</button><button className="outline-btn" onClick={editSection} disabled={!current}><Pencil size={16}/> تعديل الفقرة الحالية</button>{isAdmin&&<><button className="outline-btn" onClick={()=>{setConsent(false);setBulkIncludeExplanations(false);setBulkReplaceTranslation(false);setDialog('generate-lesson')}}><Languages size={16}/> ترجمة المنهج كاملًا</button><button className="outline-btn" onClick={()=>{setConsent(false);setDialog('translate-one')}} disabled={!current}><Languages size={16}/> تحسين ترجمة الفقرة</button><button className="outline-btn" onClick={()=>{setConsent(false);setBulkIncludeExplanations(true);setBulkReplaceTranslation(false);setDialog('generate-lesson')}}><Sparkles size={16}/> شرح فقرات المنهج</button><button className="outline-btn" disabled={!current} onClick={()=>{setConsent(false);setDialog('generate')}}><Sparkles size={16}/> شرح الفقرة الحالية</button></>}</div></section>
+       {isAdmin&&<details className="curriculum-setting-card curriculum-danger"><summary>إدارة متقدمة</summary><p>حذف المنهج يزيل فقراته وترجماته من المكتبة نهائيًا.</p><button className="outline-btn danger-btn" disabled={saving} onClick={deleteLesson}><Trash2 size={15}/> حذف المنهج</button></details>}
+      </div>
     </Modal>}
     {canReview&&dialog==='lesson-edit'&&<Modal title="تعديل اسم الدرس" onClose={()=>setDialog('')}>
       <form className="modal-body form-stack" onSubmit={renameLesson}>
@@ -1231,16 +1248,16 @@ export default function App() {
       </form>
     </Modal>}
 
-    {isAdmin&&dialog==='subject'&&<Modal title="إضافة مادة دراسية" subtitle="اجمع دروس المادة وملفاتها داخل قسم واحد." onClose={()=>setDialog('')}>
+    {isAdmin&&dialog==='subject'&&<Modal title="إضافة مادة دراسية" subtitle="اكتب اسم المادة فقط، ثم أرفق المنهج لإنشاء وصفه." onClose={()=>setDialog('')}>
       <form className="modal-body form-stack" onSubmit={createSubject}><label>اسم المادة<input value={subjectTitle} onChange={e=>setSubjectTitle(e.target.value)} required maxLength={120} placeholder="مثال: بحوث عمليات"/></label>
-        <label>الوصف (اختياري)<textarea rows={3} value={subjectDescription} onChange={e=>setSubjectDescription(e.target.value)} placeholder="وصف مختصر للمادة أو الفصل الدراسي"/></label>
+        <div className="curriculum-auto-description"><Sparkles size={22}/><div><strong>وصف تلقائي من المنهج</strong><p>بعد استيراد الملف، يقرأ النظام نصه ويستخرج وصفًا من موضوعاته. لا يُنشئ وصفًا افتراضيًا قبل توفر المحتوى.</p></div></div>
         <div className="modal-actions"><button type="button" className="outline-btn" onClick={()=>setDialog('')}>إلغاء</button><button className="primary-btn" disabled={saving}>{saving&&<HsaLoader size={16}/>}<Plus size={16}/> إضافة المادة</button></div>
       </form>
     </Modal>}
 
     {isAdmin&&dialog==='import'&&<Modal wide title="استيراد درس جديد" subtitle="يُحفظ الملف الأصلي، ويمكن مراجعة النص المستخرج للمقاطع والشرح." onClose={()=>setDialog('')}>
       <div className="modal-body form-stack">
-        <label>المادة الدراسية<select value={draft?.subject_id||subjectId||''} onChange={e=>setDraft(d=>d?{...d,subject_id:e.target.value}:d)} disabled={!library.subjects.length}>
+        <label>المادة الدراسية<select value={draft?.subject_id||subjectId||''} onChange={e=>{setSubjectDescriptionAuto(null);setSubjectId(e.target.value);setDraft(d=>d?{...d,subject_id:e.target.value}:d)}} disabled={!library.subjects.length}>
           {!library.subjects.length&&<option value="">أنشئ مادة أولًا</option>}
           {library.subjects.map(s=><option key={s.id} value={s.id}>{s.title}</option>)}
         </select></label>
@@ -1254,7 +1271,7 @@ export default function App() {
           <div className="import-stats"><FileText size={17}/> {draft.file?.name||'نص أُدخل يدويًا'} — {importPreview.length} دروس — {importPreview.reduce((sum,c)=>sum+c.sections.length,0)} فقرات — لغة المصدر {sourceLanguage(draft.text)==='ar'?'العربية':'الإنجليزية'}</div>
           {!draft.pdfStudy&&<label className="checkbox-line"><input type="checkbox" checked={draft.autoChapters} onChange={e=>setDraft({...draft,autoChapters:e.target.checked})}/> اكتشاف الفصول والوحدات والمحاضرات بالعربية أو الإنجليزية تلقائيًا. ويمكن إيقافه لحفظ الملف كدرس واحد.</label>}
           {draft.pdfStudy&&<p className="helper-text">{draft.pdfStudy.totalPages} صفحة · تُحفظ كل فقرة مرتبطة بصفحتها.</p>}
-          <section className="auto-explanation-box">
+          <section className="curriculum-setting-card"><h3><Sparkles size={18}/> وصف المادة تلقائيًا</h3>{importDescription?<><p dir="auto" className="curriculum-description-preview">{importDescription}</p><label className="checkbox-line"><input type="checkbox" checked={shouldUpdateDescription} disabled={saving} onChange={e=>setSubjectDescriptionAuto(e.target.checked)}/> {importSubject?.description?.trim()?"تحديث وصف المادة بهذا الوصف المستخرج":"اعتماد الوصف المستخرج عند حفظ المنهج"}</label></>:<p className="helper-text">لم يُستخرج نص كافٍ لتوليد وصف موثوق.</p>}</section><section className="auto-explanation-box">
             <div className="auto-explanation-title"><Languages size={18}/><strong>ترجمة علمية تلقائية مع الشرح</strong></div>
             <p>بعد رفع الملف، يُقسّم النص إلى مقاطع قصيرة متصلة بالمعنى وتُترجم جميع المقاطع إلى العربية تلقائيًا، مع الاحتفاظ بالنص الإنجليزي حرفيًا وبترتيبه. بعد اكتمال الترجمة يبدأ إعداد الشرح باللغتين. في الوضع المدمج تسمع كل مقطع إنجليزيًا، ثم ترجمته العربية مباشرة، ثم المقطع التالي. الترجمات الآلية تحتاج مراجعة للمصطلحات العلمية.</p>
             <div className={'ai-service-status '+(aiReadiness.ready?'ai-service-ready':'ai-service-offline')}>
@@ -1265,9 +1282,9 @@ export default function App() {
             <label className="checkbox-line"><input type="checkbox" checked={!!draft.autoExplain} disabled={saving} onChange={e=>setDraft({...draft,autoExplain:e.target.checked})}/> إنشاء شرح علمي عربي وإنجليزي بعد الترجمة</label>
             {(draft.autoTranslate||draft.autoExplain)&&<p className="helper-text">عند اختيار الحفظ والترجمة، تُرسل الفقرات إلى خدمة الترجمة الآلية. يمكن حفظ الملف دون ترجمة بإلغاء الخيار.</p>}
           </section>
-          <label>معاينة النص المستخرج<textarea readOnly={!!draft.pdfStudy} className="extracted-text" dir="auto" rows={11} value={draft.text} onChange={e=>setDraft({...draft,text:e.target.value})}/></label>
+          <details className="curriculum-setting-card"><summary>معاينة النص المستخرج</summary><label>النص المستخرج<textarea readOnly={!!draft.pdfStudy} className="extracted-text" dir="auto" rows={11} value={draft.text} onChange={e=>setDraft({...draft,text:e.target.value})}/></label></details>
           {importWarnings.map((warning,i)=><p className="restriction" key={i}><AlertTriangle size={16}/>{warning}</p>)}
-          {!!importPreview.length&&<section className="import-preview"><h3>معاينة توزيع الدروس والفقرات قبل الحفظ</h3>
+          {!!importPreview.length&&<details className="import-preview curriculum-preview"><summary>معاينة توزيع الدروس والفقرات قبل الحفظ</summary>
             {importPreview.slice(0,6).map((chapter,i)=><div className="import-preview-item" key={i}>
               <strong>{i+1}. {chapter.title||'درس بلا عنوان'} — {chapter.sections.length} فقرة</strong>
               <div className="short-passage-preview">{chapter.sections.slice(0,3).map((passage,j)=>
@@ -1276,7 +1293,7 @@ export default function App() {
               </div>
             </div>)}
             {importPreview.length>6&&<p className="helper-text">باقي {importPreview.length-6} دروس أخرى ستُحفظ بعد التأكيد.</p>}
-          </section>}
+          </details>}
           <p className="helper-text">راجع ترتيب الفصول والأرقام والمعادلات قبل الحفظ. ملفات PDF الممسوحة ضوئيًا تحتاج OCR ولن تُستخرج صورها كنص تلقائيًا.</p>
         </>}
         {demo&&<p className="demo-warning"><Info size={16}/> في وضع التجربة يمكنك استيراد النص وقراءته مؤقتًا، لكن التحديث سيزيله.</p>}
