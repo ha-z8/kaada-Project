@@ -30,7 +30,7 @@ import StudyAudioPanel from './components/StudyAudioPanel.jsx';
 import ReaderAdvancedSearch from './components/ReaderAdvancedSearch.jsx';
 import OfflineSyncCenter from './components/OfflineSyncCenter.jsx';
 import {saveOrQueueEdit,isOfflineNetworkError} from './lib/offlineSync.js';
-import {queueOfflineEdit,clearStaffSnapshots,readOfflineSnapshot,saveOfflineSnapshot,listOfflineEdits} from './lib/offlineStore.js';
+import {queueOfflineEdit,clearStaffSnapshots,readOfflineSnapshot,saveOfflineSnapshot,removeOfflineSnapshot,listOfflineEdits} from './lib/offlineStore.js';
 import AboutPage from './components/AboutPage.jsx';
 import SiteSettingsPage from './components/SiteSettingsPage.jsx';
 import SidebarNav from './components/SidebarNav.jsx';
@@ -299,8 +299,9 @@ export default function App() {
   useEffect(()=>{
     if(!session?.id||demo){setRole('user');return;}
     let active=true;
-    api.loadMyRole(session.id).then(next=>{if(active){setRole(next);if(!['admin','teacher'].includes(next))void supabase.auth.signOut();}}).catch(e=>{if(active)setError(shortError(e))});
-    return()=>{active=false};
+    const refreshRole=()=>api.loadMyRole(session.id).then(next=>{if(active){setRole(next);if(next!=='admin'){void removeOfflineSnapshot('feedback:staff:'+session.id).catch(()=>{});void removeOfflineSnapshot('feedback:staff-draft:'+session.id).catch(()=>{});}if(!['admin','teacher'].includes(next))void supabase.auth.signOut();}}).catch(e=>{if(active)setError(shortError(e))});
+    void refreshRole();window.addEventListener('online',refreshRole);
+    return()=>{active=false;window.removeEventListener('online',refreshRole)};
   },[session?.id,demo]);
   useEffect(()=>{
     if(!session?.id||!isAdmin){setOwnerAccess(false);return;}

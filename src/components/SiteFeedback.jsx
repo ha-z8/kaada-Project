@@ -42,7 +42,7 @@ export function PublicFeedback({form,onRefresh,onBack}){
  const completed=answers.filter(a=>a.rating>=1&&a.rating<=5).length,total=form.questions.length,percent=total?Math.round(completed/total*100):0;
  const allRated=total>0&&completed===total;
  useEffect(()=>{if(justSent){successHeading.current?.focus({preventScroll:true});successHeading.current?.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});}},[justSent]);
- useEffect(()=>{let alive=true;const read=()=>getFeedbackSubmission(form.version).then(entry=>{if(!alive)return;setSubmission(entry);if(entry?.status==='sent')setSent(true);}).catch(()=>{});Promise.all([getFeedbackDraft(form.version).catch(()=>null),read()]).then(([draft])=>{if(!alive)return;if(Array.isArray(draft)&&draft.length===form.questions.length)setAnswers(draft);setHydrated(true)});window.addEventListener(FEEDBACK_SYNC_EVENT,read);return()=>{alive=false;window.removeEventListener(FEEDBACK_SYNC_EVENT,read)}},[form.version]);
+ useEffect(()=>{let alive=true;const read=()=>getFeedbackSubmission(form.version).then(entry=>{if(!alive)return;setSubmission(entry);if(entry?.status==='sent'){setSent(true);setJustSent(true);}}).catch(()=>{});Promise.all([getFeedbackDraft(form.version).catch(()=>null),read()]).then(([draft])=>{if(!alive)return;if(Array.isArray(draft)&&draft.length===form.questions.length)setAnswers(draft);setHydrated(true)});window.addEventListener(FEEDBACK_SYNC_EVENT,read);return()=>{alive=false;window.removeEventListener(FEEDBACK_SYNC_EVENT,read)}},[form.version]);
  useEffect(()=>{if(hydrated&&!sent&&!submission)void saveFeedbackDraft(form.version,answers).catch(()=>{});},[answers,hydrated,sent,submission,form.version]);
  const change=(i,p)=>{setAnswers(a=>a.map((v,j)=>i===j?{...v,...p}:v));if(!busy)setError('')};
  const send=async e=>{
@@ -160,9 +160,9 @@ async function loadFeedbackRows(){
 }
 export default function FeedbackAdmin({userId,onFormChange}){
  const [form,setForm]=useState(null),[draft,setDraft]=useState(null),[rows,setRows]=useState([]),[version,setVersion]=useState(0),[tab,setTab]=useState('edit'),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[ready,setReady]=useState(false),[error,setError]=useState(''),[status,setStatus]=useState(''),[notes,setNotes]=useState(false);
- const [newCycle,setNewCycle]=useState(false),[purgeAll,setPurgeAll]=useState(false),[cachedAt,setCachedAt]=useState(null);const online=useFeedbackNetwork();
+ const [newCycle,setNewCycle]=useState(false),[purgeAll,setPurgeAll]=useState(false),[cachedAt,setCachedAt]=useState(null),[draftRevision,setDraftRevision]=useState(null);const online=useFeedbackNetwork();
  const active=useRef(true),lock=useRef(false);
- const useForm=f=>{setForm(f);setDraft({title:f.title,description:f.description,questions:[...f.questions]});setVersion(f.version);onFormChange?.(f)};
+ const useForm=f=>{setForm(f);setDraftRevision(f.revision);setDraft({title:f.title,description:f.description,questions:[...f.questions]});setVersion(f.version);onFormChange?.(f)};
  const reload=async()=>{
   setLoading(true);setError('');setStatus('');setReady(false);
   try{
@@ -176,8 +176,8 @@ export default function FeedbackAdmin({userId,onFormChange}){
    setForm(f);setVersion(f.version);setRows(snapshot.rows);setReady(true);
    const savedDraft=await readStaffFeedbackDraft(userId).catch(()=>null);
    if(!active.current)return;
-   if(savedDraft){setDraft(savedDraft.draft);if(savedDraft.revision!==f.revision)setError('هناك مسودة محلية من إصدار أقدم. راجعها قبل حفظها فوق النموذج الحالي.');else setStatus('تم استعادة المسودة المحلية. احفظها عند توفر الاتصال.');}
-   else setDraft({title:f.title,description:f.description,questions:[...f.questions]});
+   if(savedDraft){setDraftRevision(savedDraft.revision);setDraft(savedDraft.draft);if(savedDraft.revision!==f.revision)setError('هناك مسودة محلية من إصدار أقدم. راجعها قبل حفظها فوق النموذج الحالي.');else setStatus('تم استعادة المسودة المحلية. احفظها عند توفر الاتصال.');}
+   else{setDraftRevision(f.revision);setDraft({title:f.title,description:f.description,questions:[...f.questions]});}
   }catch(e){if(active.current)setError(msg(e))}finally{if(active.current)setLoading(false)}
  };
  useEffect(()=>{active.current=true;void reload();return()=>{active.current=false}},[]);
@@ -195,8 +195,8 @@ export default function FeedbackAdmin({userId,onFormChange}){
     // Read back the persisted row, even if the HTTP response to PATCH was lost.
     const saved=await loadFeedbackForm();
     if(!saved||!feedbackPatchMatches(saved,patch))throw writeError||Error('لم يتم تأكيد حفظ النموذج. احتُفظ بتعديلاتك؛ أعد المحاولة أو حدّث البيانات.');
-    if(active.current){if(preserveDraft){setForm(saved);onFormChange?.(saved);}else{useForm(saved);await clearStaffFeedbackDraft(userId).catch(()=>{});}await saveStaffFeedback(userId,saved,rows).catch(()=>{});setStatus(startCycle?'تم إنشاء دورة تقييم جديدة مخفية. أضف الأسئلة ثم انشر النموذج.':saved.published?'تم الحفظ بنجاح. النموذج ظاهر للمستخدمين.':'تم الحفظ بنجاح. النموذج مخفي عن المستخدمين.');if(startCycle){setNewCycle(false);setTab('edit');}}
-   }else if(active.current){if(preserveDraft){setForm(current);onFormChange?.(current);}else{useForm(current);await clearStaffFeedbackDraft(userId).catch(()=>{});}await saveStaffFeedback(userId,current,rows).catch(()=>{});setStatus(current.published?'النموذج محفوظ وظاهر للمستخدمين.':'النموذج محفوظ ومخفي عن المستخدمين.');}
+    if(active.current){if(preserveDraft){setForm(saved);if(draftRevision===form.revision)setDraftRevision(saved.revision);onFormChange?.(saved);}else{useForm(saved);await clearStaffFeedbackDraft(userId).catch(()=>{});}await saveStaffFeedback(userId,saved,rows).catch(()=>{});setStatus(startCycle?'تم إنشاء دورة تقييم جديدة مخفية. أضف الأسئلة ثم انشر النموذج.':saved.published?'تم الحفظ بنجاح. النموذج ظاهر للمستخدمين.':'تم الحفظ بنجاح. النموذج مخفي عن المستخدمين.');if(startCycle){setNewCycle(false);setTab('edit');}}
+   }else if(active.current){if(preserveDraft){setForm(current);if(draftRevision===form.revision)setDraftRevision(current.revision);onFormChange?.(current);}else{useForm(current);await clearStaffFeedbackDraft(userId).catch(()=>{});}await saveStaffFeedback(userId,current,rows).catch(()=>{});setStatus(current.published?'النموذج محفوظ وظاهر للمستخدمين.':'النموذج محفوظ ومخفي عن المستخدمين.');}
   }catch(e){if(active.current)setError(msg(e))}finally{lock.current=false;if(active.current)setBusy(false)}
  };
  const deleteResponses=async(scope,ids,count)=>{
@@ -218,7 +218,7 @@ export default function FeedbackAdmin({userId,onFormChange}){
  const normalized=draft?normalizeFeedbackDraft(draft):null;
  const dirty=!!form&&!!normalized&&!feedbackPatchMatches(form,normalized);
  const validation=draft?feedbackDraftError(draft):'';
- const save=async publish=>{if(validation){setError(validation);return;}if(!online&&!publish){try{await saveStaffFeedbackDraft(userId,form,normalized);setStatus('حُفظت مسودة النموذج محليًا. اتصل بالإنترنت ثم اضغط حفظ لاعتمادها.');setError('');}catch(e){setError(msg(e))}return;}if(publish&&!online){setError('إظهار النموذج يتطلب اتصالًا بالإنترنت.');return;}void update({...normalized,...(publish?{published:true}:{})});};
+ const save=async publish=>{if(validation){setError(validation);return;}if(!online&&!publish){try{await saveStaffFeedbackDraft(userId,{...form,revision:draftRevision??form.revision},normalized);setStatus('حُفظت مسودة النموذج محليًا. اتصل بالإنترنت ثم اضغط حفظ لاعتمادها.');setError('');}catch(e){setError(msg(e))}return;}if(publish&&!online){setError('إظهار النموذج يتطلب اتصالًا بالإنترنت.');return;}if(draftRevision!==null&&draftRevision!==form.revision&&!window.confirm('تغيّر النموذج منذ حفظ المسودة محليًا. هل تريد اعتماد الأسئلة التي راجعتها بدل النسخة الحالية؟'))return;void update({...normalized,...(publish?{published:true}:{})});};
  const move=(i,delta)=>setDraft(d=>{const q=[...d.questions];[q[i],q[i+delta]]=[q[i+delta],q[i]];return {...d,questions:q}});
  const versions=[...new Set([form?.version,...rows.map(r=>r.form_version)].filter(Boolean))].sort((a,b)=>b-a),filtered=rows.filter(r=>r.form_version===version).sort((a,b)=>b.created_at.localeCompare(a.created_at));
  const report=feedbackReport(filtered,filtered[0]?.questions||(version===form?.version?form?.questions:[])||[]);

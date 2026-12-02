@@ -60,7 +60,15 @@ export async function saveOfflineSnapshot(key,value){
  return value;
 }
 export async function removeOfflineSnapshot(key){await del('snapshots',key)}
-export async function listOfflineSnapshots(prefix){return (await all('snapshots')).filter(row=>String(row.key).startsWith(prefix));}
+export async function listOfflineSnapshots(prefix){return operation('snapshots','readonly','getAll',[IDBKeyRange.bound(prefix,prefix+'\uffff')]);}
+export async function finalizeOfflineSubmission(key,value){
+ const db=await openOfflineDatabase();
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction('snapshots','readwrite'),store=tx.objectStore('snapshots');let result;
+  tx.oncomplete=()=>{changed();resolve(result)};tx.onabort=()=>reject(tx.error||Error('تعذّر تحديث حالة المزامنة.'));
+  const req=store.get(key);req.onsuccess=()=>{const old=req.result?.value;if(!old)return;result=old.status==='sent'?old:value;if(result!==old)store.put({key,value:result,savedAt:Date.now()});};
+ });
+}
 export async function createOfflineSnapshotOnce(key,value){
  const db=await openOfflineDatabase();
  return new Promise((resolve,reject)=>{

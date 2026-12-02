@@ -38,3 +38,18 @@ export function filterIndividualFeedback(rows,{search='',filter='all',order='new
 }
 
 export function feedbackReportHighlights(report){const valid=report.results.filter(r=>r.count>0&&Number.isFinite(r.percent));if(!valid.length)return null;return {highest:valid.reduce((a,b)=>b.percent>a.percent?b:a),lowest:valid.reduce((a,b)=>b.percent<a.percent?b:a)};}
+
+export function publicFeedbackSnapshot(form){
+ if(!form?.published||!Number.isInteger(form.version)||!Array.isArray(form.questions)||!form.questions.length)return null;
+ return {title:form.title,description:form.description,published:true,version:form.version,questions:[...form.questions]};
+}
+export function feedbackPayload(form,answers,id){
+ if(!publicFeedbackSnapshot(form)||!Array.isArray(answers)||answers.length!==form.questions.length||answers.some(a=>!Number.isInteger(a?.rating)||a.rating<1||a.rating>5))throw Error('يرجى إكمال جميع الأسئلة.');
+ return {id,form_version:form.version,questions:[...form.questions],answers:answers.map(a=>({rating:a.rating,note:String(a.note||'').trim().slice(0,1500)}))};
+}
+export function feedbackDeliveryState(entry,current,error,networkError=false){
+ if(error?.code==='23505')return 'sent';
+ if(error&&networkError)return 'pending';
+ if(!current?.published||current.version!==entry.version||JSON.stringify(current.questions)!==JSON.stringify(entry.payload.questions))return 'blocked';
+ return error?'blocked':'sent';
+}

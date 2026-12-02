@@ -5,7 +5,7 @@ import {chromium,firefox,webkit} from 'playwright';
 import {build} from 'esbuild';
 import {writeFile,unlink} from 'node:fs/promises';
 const testAsset='dist/__selection-compatibility-test.mjs';
-const bundle=await build({stdin:{contents:"export {translateDocumentSelection} from './src/lib/selectionTranslation.js'; export {saveOfflineSnapshot,saveOfflineDocument,readOfflineDocument} from './src/lib/offlineStore.js';",resolveDir:process.cwd(),sourcefile:'offline-test-entry.js'},bundle:true,format:'esm',platform:'browser',write:false,define:{'import.meta.env':'{}'}});
+const bundle=await build({stdin:{contents:"export {translateDocumentSelection} from './src/lib/selectionTranslation.js'; export {saveOfflineSnapshot,saveOfflineDocument,readOfflineDocument,readOfflineSnapshot} from './src/lib/offlineStore.js';",resolveDir:process.cwd(),sourcefile:'offline-test-entry.js'},bundle:true,format:'esm',platform:'browser',write:false,define:{'import.meta.env':'{}'}});
 await writeFile(testAsset,bundle.outputFiles[0].text);
 
 const origin='http://127.0.0.1:4173';
@@ -36,6 +36,9 @@ async function verify({name,engine,viewport,isMobile=false,hasTouch=false}){
  const context=await browser.newContext({viewport,isMobile,hasTouch});
  const page=await context.newPage();
  const errors=[],autoDownloads=[],failedRequests=[];
+ const surveyTest=name==='Chromium desktop';let submittedSurvey=[];
+ const mockSurvey={id:1,version:900001,revision:1,published:true,title:'Offline survey fixture',description:'Synthetic fixture',questions:['Offline question fixture']};
+ if(surveyTest)await context.route(/\/rest\/v1\/site_feedback_(form|responses)(?:\?|$)/,async route=>{const req=route.request(),headers={'access-control-allow-origin':'*','access-control-allow-methods':'GET,POST,OPTIONS','access-control-allow-headers':'*'};if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});if(req.url().includes('site_feedback_form'))return route.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify([mockSurvey])});if(req.method()==='POST'){submittedSurvey.push(req.postDataJSON());return route.fulfill({status:201,headers,body:''});}return route.fulfill({status:200,headers,contentType:'application/json',body:'[]'});});
  page.on('requestfailed',request=>failedRequests.push({url:request.url(),failure:request.failure()}));
  page.on('pageerror',error=>errors.push(String(error)));
  page.on('request',request=>{
@@ -115,6 +118,7 @@ async function verify({name,engine,viewport,isMobile=false,hasTouch=false}){
      ({url,found:Boolean(await caches.match(url))})))
    };
   });
+  if(surveyTest)await page.getByRole('button',{name:'تقييم المنصة',exact:true}).waitFor({state:'visible',timeout:15000});
   // Only synthetic browser-local data, never write to the live academic database.
   await page.evaluate(async()=>{
    const {saveOfflineSnapshot,saveOfflineDocument}=await import('/__selection-compatibility-test.mjs');
@@ -172,6 +176,29 @@ async function verify({name,engine,viewport,isMobile=false,hasTouch=false}){
   await page.locator('.document-sheet canvas').waitFor({state:'visible',timeout:25000});
   await page.locator('.textLayer').getByText('Offline PDF test',{exact:true}).first().waitFor({state:'attached',timeout:20000});
   assert.ok(await page.locator('.document-sheet canvas').evaluate(c=>c.width>0&&c.height>0),name+': cached PDF failed to render');
+  if(surveyTest){
+   await page.getByRole('button',{name:'تقييم المنصة',exact:true}).click();
+   await page.getByText('Offline question fixture',{exact:true}).last().waitFor({state:'visible',timeout:12000});
+   await page.locator('input[name="rating-0"][value="5"]').check();
+   await page.getByRole('button',{name:/إضافة ملاحظة/}).click();
+   await page.locator('#survey-text-0').fill('Offline feedback note');
+   await page.waitForFunction(async()=>{const {readOfflineSnapshot}=await import('/__selection-compatibility-test.mjs');const a=await readOfflineSnapshot('feedback:draft:900001');return a?.[0]?.note==='Offline feedback note';});
+   await page.reload({waitUntil:'domcontentloaded',timeout:25000});
+   await page.getByRole('button',{name:'تقييم المنصة',exact:true}).click({timeout:15000});
+   await page.waitForFunction(()=>document.querySelector('input[name="rating-0"][value="5"]')?.checked===true);
+   assert.equal(await page.locator('#survey-text-0').inputValue(),'Offline feedback note');
+   await page.getByRole('button',{name:'حفظ للإرسال لاحقًا'}).click();
+   await page.getByRole('heading',{name:'تم حفظ تقييمك على الجهاز'}).waitFor({state:'visible'});
+   assert.equal(submittedSurvey.length,0,'Survey was submitted while offline');
+   await page.reload({waitUntil:'domcontentloaded',timeout:25000});
+   await page.getByRole('button',{name:'تقييم المنصة',exact:true}).click({timeout:15000});
+   await page.getByRole('heading',{name:'تم حفظ تقييمك على الجهاز'}).waitFor({state:'visible'});
+   await context.setOffline(false);
+   await page.getByRole('heading',{name:'شكرًا لك، رأيك يصنع الفرق.'}).waitFor({state:'visible',timeout:25000});
+   assert.equal(submittedSurvey.length,1,'Expected one queued survey POST');
+   assert.equal(submittedSurvey[0].answers[0].rating,5);assert.equal(submittedSurvey[0].answers[0].note,'Offline feedback note');
+   process.stdout.write('PASS Chromium survey offline draft, reload, durable queue and reconnect (mock API)\n');
+  }
   assert.equal(errors.length,0,name+': offline JavaScript error: '+errors.join('; '));
   process.stdout.write('PASS '+name+' (online, About, mobile layout, offline shell)\n');
  }finally{
