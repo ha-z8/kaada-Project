@@ -1,0 +1,3 @@
+export function selectedLibraryIds(selected,rows){const valid=new Set(rows.map(r=>r.id));return [...new Set(selected)].filter(id=>valid.has(id));}
+export function librarySelectionCount(library,kind,ids){const selected=new Set(ids);const lessons=library.lessons.filter(l=>kind==='subjects'?selected.has(l.subject_id):selected.has(l.id));const lessonIds=new Set(lessons.map(l=>l.id));return {subjects:kind==='subjects'?ids.length:0,lessons:lessons.length,sections:library.sections.filter(s=>lessonIds.has(s.lesson_id)).length};}
+export function chapterVisibilityCounts(rows){const published=rows.filter(r=>r.is_published).length;return {all:rows.length,published,hidden:rows.length-published};}

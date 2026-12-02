@@ -37,6 +37,8 @@ import SidebarNav from './components/SidebarNav.jsx';
 import FeedbackAdmin,{PublicFeedback,FeedbackSyncNotice} from './components/SiteFeedback.jsx';
 import {loadPublicFeedbackForm,rememberPublicFeedbackForm,syncFeedbackQueue} from './lib/feedbackOffline.js';
 import {sidebarLabel} from './lib/sidebarMenu.js';
+import {SubjectLibrary,ChapterLibrary} from './components/LibraryManagement.jsx';
+import {librarySelectionCount,selectedLibraryIds} from './lib/libraryManagement.js';
 import {subjectCurriculum,curriculumStats,splitBilingualDescription,joinBilingualDescription,isLegacyExtractiveDescription} from './lib/subjectDescription.js';
 import {readDeviceProgress,writeDeviceProgress} from './lib/deviceProgress.js';
 import {DEFAULT_SITE_SETTINGS,loadSiteSettings,isCurrentSiteOwner} from './lib/siteSettings.js';
@@ -186,6 +188,7 @@ export default function App() {
   const [subjectDescriptionAuto,setSubjectDescriptionAuto]=useState(null);
   const [descriptionBusy,setDescriptionBusy]=useState(false);
   const [subjectSettingsTab,setSubjectSettingsTab]=useState('general');
+  const [libraryDelete,setLibraryDelete]=useState(null);const libraryDeleteLock=useRef(false);
   const [editingSubjectId,setEditingSubjectId] = useState(null);
   const [editingLessonTitle,setEditingLessonTitle] = useState('');
   const [importWarnings,setImportWarnings] = useState([]);
@@ -428,9 +431,9 @@ export default function App() {
     return()=>{alive=false};
   },[session?.id]);
 
-  const subjects = library.subjects.filter(s=>!search||s.title.toLowerCase().includes(search.toLowerCase()));
-  const [visibilityFilter,setVisibilityFilter]=useState('all'),[visibilityBusy,setVisibilityBusy]=useState(null);
-  const lessons = library.lessons.filter(l=>l.subject_id===subjectId&&(!search||l.title.toLowerCase().includes(search.toLowerCase()))&&(!isStaff||visibilityFilter==='all'||Boolean(l.is_published)===(visibilityFilter==='published')));
+  const subjects = library.subjects.filter(s=>!search||[s.title,s.description].join(' ').toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
+  const [visibilityBusy,setVisibilityBusy]=useState(null);
+  const lessons = library.lessons.filter(l=>l.subject_id===subjectId).sort((a,b)=>(a.position??0)-(b.position??0)||String(a.created_at||'').localeCompare(String(b.created_at||''))||String(a.id).localeCompare(String(b.id)));
   const changeVisibility=async lesson=>{if(!isAdmin||visibilityBusy)return;const next=!lesson.is_published;setVisibilityBusy(lesson.id);setError('');try{if(next){const access=await documentAccess(lesson,session.id);if(access.path&&!access.published)await publishStudyDocument(lesson,true,access.path);}await api.setLessonVisibility(lesson.id,next);setLibrary(prev=>({...prev,lessons:prev.lessons.map(l=>l.id===lesson.id?{...l,is_published:next}:l)}));await refresh();notify(next?'نُشر المنهج.':'أُخفي المنهج.');}catch(e){setError(shortError(e));}finally{setVisibilityBusy(null);}};
   const activeLesson = library.lessons.find(x=>x.id===lessonId);
   const [documentMode,setDocumentMode]=useState('original');
@@ -676,16 +679,29 @@ export default function App() {
       setDialog('');notify(result.status==='queued'?'تم حفظ تعديل المادة على هذا الجهاز وبانتظار المزامنة.':'تم تعديل المادة.');
     }catch(e){setError(shortError(e))}finally{setSaving(false)}
   };
-  const deleteSubject = async()=>{
-    if(!isAdmin||!subjectId)return;
-    if(navigator.onLine===false)return setError('يتطلب حذف المواد اتصالًا بالإنترنت.');
-    const count=library.lessons.filter(l=>l.subject_id===subjectId).length;
-    if(!window.confirm('هل تريد حذف هذه المادة و'+count+' من دروسها وفقراتها نهائيًا؟ لا يمكن التراجع.'))return;
-    setSaving(true);
-    try{await api.deleteSubject(subjectId);setSubjectId(null);setLessonId(null);
-      await refresh();setDialog('');notify('حُذفت المادة ودروسها من المكتبة.');
-    }catch(e){setError(shortError(e))}finally{setSaving(false)}
+  const requestLibraryDelete=(kind,ids,scope=null)=>{
+    if(!isAdmin||demo||saving)return;
+    if(navigator.onLine===false)return setError('الحذف النهائي يتطلب اتصالًا بالإنترنت.');
+    const rows=kind==='subjects'?library.subjects:library.lessons.filter(l=>l.subject_id===scope);
+    const chosen=selectedLibraryIds(ids,rows);if(!chosen.length)return;
+    setLibraryDelete({kind,ids:chosen,scope,names:rows.filter(r=>chosen.includes(r.id)).map(r=>r.title),counts:librarySelectionCount(library,kind,chosen)});
   };
+  const confirmLibraryDelete=async()=>{
+    if(!isAdmin||!libraryDelete||libraryDeleteLock.current)return;
+    if(navigator.onLine===false)return setError('الحذف النهائي يتطلب اتصالًا بالإنترنت.');
+    const target=libraryDelete;libraryDeleteLock.current=true;setSaving(true);
+    try{
+      const deleted=await api.deleteLibraryItems(target.kind,target.ids,target.scope);
+      const ids=new Set(target.ids),removedLessons=new Set(library.lessons.filter(l=>target.kind==='subjects'?ids.has(l.subject_id):ids.has(l.id)).map(l=>l.id));
+      stop();setLibrary(prev=>({...prev,subjects:target.kind==='subjects'?prev.subjects.filter(s=>!ids.has(s.id)):prev.subjects,lessons:prev.lessons.filter(l=>!removedLessons.has(l.id)),sections:prev.sections.filter(s=>!removedLessons.has(s.lesson_id)),progress:prev.progress.filter(r=>!removedLessons.has(r.lesson_id))}));
+      if(target.kind==='subjects'&&ids.has(subjectId))setSubjectId(null);
+      if(removedLessons.has(lessonId)){setLessonId(null);setScreen('home');}
+      setLibraryDelete(null);setDialog('');notify('تم حذف '+deleted+(target.kind==='subjects'?' مادة':' شابتر')+' من المكتبة.');
+      await refresh();
+    }catch(e){setError(e?.code==='40001'?'تغيّرت العناصر المحددة. حدّث المكتبة وأعد التحديد.':shortError(e));}
+    finally{libraryDeleteLock.current=false;setSaving(false);}
+  };
+  const startChapterSettings=lesson=>{if(!canReview||!lesson)return;openLesson(lesson.id);setDialog('lesson-settings');};
   const renameLesson=async e=>{
     e.preventDefault();if(!canReview||!activeLesson)return;
     setSaving(true);try{
@@ -699,14 +715,7 @@ export default function App() {
       setDialog('');notify(result.status==='queued'?'تم حفظ عنوان الدرس محليًا بانتظار المزامنة.':'تم تعديل اسم الدرس.');
     }catch(e){setError(shortError(e))}finally{setSaving(false)}
   };
-  const deleteLesson=async()=>{
-    if(!isAdmin||!activeLesson)return;
-    if(navigator.onLine===false)return setError('يتطلب حذف الدروس اتصالًا بالإنترنت.');
-    if(!window.confirm('حذف الدرس وكل فقراته نهائيًا؟'))return;
-    setSaving(true);try{await api.deleteLesson(activeLesson.id);setLessonId(null);
-      await refresh();setDialog('');setScreen('home');notify('حُذف الدرس.');
-    }catch(e){setError(shortError(e))}finally{setSaving(false)}
-  };
+  const deleteLesson=()=>{if(isAdmin&&activeLesson)requestLibraryDelete('lessons',[activeLesson.id],activeLesson.subject_id);};
   const selectFile = async e=>{
     if(!isAdmin)return setError('استيراد الملفات من صلاحيات المشرف فقط.');
     const file=e.target.files?.[0];e.target.value='';
@@ -1102,25 +1111,8 @@ export default function App() {
             <div className="metric"><div className="metric-icon gold"><FileText size={21}/></div><div><span>الفقرات المتاحة</span><strong>{library.sections.length}</strong></div></div>
             <div className="metric"><div className="metric-icon violet"><CheckCircle2 size={21}/></div><div><span>دروس تابعتها</span><strong>{reviewed}</strong></div></div>
           </div>
-          <div className="section-bar"><div><span className="eyebrow">مكتبتي</span><h2>المواد والدروس</h2><p className="subtle">{isAdmin?'استعرض المواد وأدر المحتوى المخصص للطلاب.':'استعرض المواد المعتمدة من المشرف وواصل مذاكرتك.'}</p></div><div className="search-wrap"><Search size={17}/><input aria-label="بحث في المواد والدروس" placeholder="ابحث في مكتبتك..." value={search} onChange={e=>setSearch(e.target.value)}/></div></div>
-          <div className="library-grid">
-            {subjects.map(s=><button className={'subject-card '+(subjectId===s.id?'subject-chosen':'')} key={s.id} onClick={()=>setSubjectId(s.id)}>
-              <div className="subject-card-top"><span className="subject-card-icon"><BookOpen size={22}/></span><span className="card-count">{library.lessons.filter(l=>l.subject_id===s.id).length} دروس</span></div>
-              <strong>{s.title}</strong><div className="subject-bilingual-description">{splitBilingualDescription(s.description).ar&&<p lang="ar" dir="rtl">{splitBilingualDescription(s.description).ar}</p>}{splitBilingualDescription(s.description).en&&<p lang="en" dir="ltr">{splitBilingualDescription(s.description).en}</p>}{!s.description&&<p>{isStaff?'يُستكمل الوصف بعد استيراد المنهج.':'المناهج والدروس الدراسية'}</p>}</div><span className="subject-open">استعراض الدروس <ChevronLeft size={16}/></span>
-            </button>)}
-            {isAdmin&&<button className="create-card" onClick={startNewSubject}><span><Plus size={25}/></span><strong>إضافة مادة جديدة</strong><small>الاسم فقط، والوصف من المنهج بعد رفعه</small></button>}
-          </div>
-          {subjectId&&<section className="lessons-panel">
-            <div className="section-bar compact"><div><h2>دروس {parentTitle(library,subjectId)}</h2><p className="subtle">اختر درسًا للقراءة والاستماع.</p></div>
-              {canReview&&<div className="admin-actions">{isAdmin&&<button className="outline-btn" onClick={startImport}><Upload size={16}/> استيراد درس</button>}<button className="outline-btn" onClick={()=>startSubjectEdit(library.subjects.find(s=>s.id===subjectId))}><Settings2 size={15}/> إعدادات المادة</button></div>}</div>
-            {isStaff&&<div className="lesson-visibility-filters segmented" role="group" aria-label="عرض المناهج">{[['all','الكل'],['published','المعروضة'],['hidden','غير المعروضة']].map(([id,label])=><button key={id} className={visibilityFilter===id?'is-active':''} onClick={()=>setVisibilityFilter(id)}>{label}</button>)}</div>}
-            {lessons.length? <div className="lesson-list">{lessons.map((lesson,i)=>{
-              const total=library.sections.filter(s=>s.lesson_id===lesson.id).length;
-              const p=library.progress.find(p=>p.lesson_id===lesson.id);
-              return <div className="lesson-visibility-row" key={lesson.id}><button className="lesson-item" onClick={()=>openLesson(lesson.id)}>
-                <span className="lesson-number">{String(i+1).padStart(2,'0')}</span><div className="lesson-details"><strong dir="auto">{lesson.title}</strong><span>{total} فقرة {p?'• آخر موضع محفوظ':''}{isStaff?' • '+(lesson.is_published?'معروض':'غير معروض'):''}</span></div><span className="lesson-read">ابدأ الدراسة <ChevronLeft size={18}/></span>
-              </button>{isAdmin&&<button className="outline-btn" disabled={!!visibilityBusy} onClick={()=>changeVisibility(lesson)}>{visibilityBusy===lesson.id?'جارٍ التحديث…':lesson.is_published?'إخفاء':'نشر'}</button>}</div>})}</div>:<div className="no-lessons"><FileText size={34}/><strong>لا توجد دروس في هذه المادة بعد</strong><p>{isAdmin?'ارفع ملف PDF أو Word أو TXT لتظهر الدروس للطلاب.':'لم ينشر المشرف دروسًا في هذه المادة بعد.'}</p>{isAdmin&&<button className="primary-btn" onClick={startImport}><Upload size={16}/> استيراد أول درس</button>}</div>}
-          </section>}
+          <SubjectLibrary library={library} subjects={subjects} subjectId={subjectId} search={search} setSearch={setSearch} isAdmin={isAdmin} canReview={canReview} busy={saving} onSelect={setSubjectId} onCreate={startNewSubject} onSettings={startSubjectEdit} onDelete={ids=>requestLibraryDelete('subjects',ids)}/>
+          {subjectId&&library.subjects.some(s=>s.id===subjectId)&&<ChapterLibrary key={subjectId} subject={library.subjects.find(s=>s.id===subjectId)} rows={lessons} sections={library.sections} progress={library.progress} isStaff={isStaff} canReview={canReview} isAdmin={isAdmin} busy={saving} visibilityBusy={visibilityBusy} onImport={startImport} onOpen={openLesson} onSettings={startChapterSettings} onVisibility={changeVisibility} onDelete={ids=>requestLibraryDelete('lessons',ids,subjectId)}/>}
         </>}
 
         {publicAllowed('reader')&&screen==='reader'&&!activeLesson&&<div className="no-lessons">
@@ -1132,7 +1124,7 @@ export default function App() {
           <div className="reader-breadcrumb"><button onClick={()=>setScreen('home')}>المواد الدراسية</button><ChevronLeft size={15}/><span>{parentTitle(library,activeLesson.subject_id)}</span><ChevronLeft size={15}/><strong dir="auto">{activeLesson.title}</strong></div>
           <div className="reader-top">
             <div><div className="eyebrow">وضع المذاكرة <span className="small-circle"/> {parentTitle(library,activeLesson.subject_id)}</div><h1 dir="auto">{activeLesson.title}</h1><p>اقرأ المنهج الأصلي واستمع إليه، أو افتح الشرح.</p></div>
-            {canReview&&<button className="outline-btn curriculum-settings-trigger" onClick={()=>setDialog('lesson-settings')}><Settings2 size={17}/> إعدادات المنهج</button>}
+            {canReview&&<button className="outline-btn curriculum-settings-trigger" onClick={()=>setDialog('lesson-settings')}><Settings2 size={17}/> إعدادات الشابتر</button>}
           </div>
           <div className="document-mode-tabs segmented" role="group" aria-label="طريقة عرض المنهج">
             <button className={documentMode==='original'?'is-active':''} onClick={()=>{stop();setDocumentMode('original')}}>المنهج الأصلي</button>
@@ -1226,19 +1218,20 @@ export default function App() {
     </div>
 
 
-    {canReview&&dialog==='subject-edit'&&<Modal wide title="إعدادات المادة" subtitle={subjectTitle} onClose={()=>setDialog('')}>
+    {isAdmin&&libraryDelete&&<Modal title={libraryDelete.kind==='subjects'?'تأكيد حذف المواد':'تأكيد حذف الشابترات'} subtitle="هذا الإجراء نهائي ولا يمكن التراجع عنه." onClose={()=>{if(!saving)setLibraryDelete(null)}}><div className="modal-body form-stack library-delete-confirm"><div className="library-delete-summary"><Trash2 size={23}/><div><strong>سيتم حذف المحتوى المحدد فقط</strong><p>{libraryDelete.counts.subjects?libraryDelete.counts.subjects+' مادة · ':''}{libraryDelete.counts.lessons} شابتر · {libraryDelete.counts.sections} فقرة، بما فيها الترجمات والشروح المرتبطة.</p></div></div><div className="library-delete-names">{libraryDelete.names.map((name,i)=><div key={i}><span>{i+1}</span><strong dir="auto">{name}</strong></div>)}</div><p className="helper-text">لن تُحذف العناصر الأخرى. الملفات المشتركة في التخزين لا تُحذف تلقائيًا.</p><div className="modal-actions"><button className="outline-btn" disabled={saving} onClick={()=>setLibraryDelete(null)}>إلغاء</button><button className="feedback-danger-btn" disabled={saving} onClick={confirmLibraryDelete}>{saving?'جارٍ الحذف…':'تأكيد الحذف النهائي ('+libraryDelete.ids.length+')'}</button></div></div></Modal>}
+    {canReview&&!libraryDelete&&dialog==='subject-edit'&&<Modal wide title="إعدادات المادة" subtitle={subjectTitle} onClose={()=>setDialog('')}>
       <div className="modal-body form-stack curriculum-settings">
-       <div className="curriculum-overview"><div><span>الدروس</span><strong>{editingSubjectStats.lessons}</strong></div><div><span>الفقرات</span><strong>{editingSubjectStats.total}</strong></div><div><span>بانتظار الترجمة</span><strong>{editingSubjectStats.missing}</strong></div><div><span>معتمدة</span><strong>{editingSubjectStats.percent}%</strong></div></div>
-       <div className="segmented curriculum-tabs" role="group" aria-label="أقسام إعدادات المادة"><button className={subjectSettingsTab==='general'?'is-active':''} onClick={()=>setSubjectSettingsTab('general')}>بيانات المادة</button><button className={subjectSettingsTab==='content'?'is-active':''} onClick={()=>setSubjectSettingsTab('content')}>المناهج والدروس</button>{isAdmin&&<button className={subjectSettingsTab==='danger'?'is-active':''} onClick={()=>setSubjectSettingsTab('danger')}>إدارة متقدمة</button>}</div>
+       <div className="curriculum-overview"><div><span>الشابترات</span><strong>{editingSubjectStats.lessons}</strong></div><div><span>الفقرات</span><strong>{editingSubjectStats.total}</strong></div><div><span>بانتظار الترجمة</span><strong>{editingSubjectStats.missing}</strong></div><div><span>معتمدة</span><strong>{editingSubjectStats.percent}%</strong></div></div>
+       <div className="segmented curriculum-tabs" role="group" aria-label="أقسام إعدادات المادة"><button className={subjectSettingsTab==='general'?'is-active':''} onClick={()=>setSubjectSettingsTab('general')}>بيانات المادة</button><button className={subjectSettingsTab==='content'?'is-active':''} onClick={()=>setSubjectSettingsTab('content')}>الشابترات المرتبطة</button>{isAdmin&&<button className={subjectSettingsTab==='danger'?'is-active':''} onClick={()=>setSubjectSettingsTab('danger')}>إدارة متقدمة</button>}</div>
        {subjectSettingsTab==='general'&&<form className="form-stack" onSubmit={updateSubject}><section className="curriculum-setting-card"><h3><BookOpen size={18}/> المعلومات الأساسية</h3><label>اسم المادة<input required maxLength={120} value={subjectTitle} onChange={e=>setSubjectTitle(e.target.value)}/></label><label>الوصف بالعربية<textarea rows={4} dir="rtl" lang="ar" maxLength={650} value={descriptionAr} onChange={e=>setDescriptionAr(e.target.value)}/></label><label>Course description — English<textarea rows={4} dir="ltr" lang="en" maxLength={650} value={descriptionEn} onChange={e=>setDescriptionEn(e.target.value)}/></label>{isAdmin&&<button type="button" className="outline-btn" disabled={saving||descriptionBusy} onClick={async()=>{if(navigator.onLine===false)return setError('توليد وصف جديد يتطلب اتصالًا بالإنترنت. يمكنك تعديل الوصف المحفوظ محليًا.');if((descriptionAr.trim()||descriptionEn.trim())&&!window.confirm('إعداد وصف جديد باللغتين بدل الوصف الحالي؟'))return;setDescriptionBusy(true);try{const result=await api.generateSubjectDescription(editingSubjectId);setDescriptionAr(result.ar);setDescriptionEn(result.en);}catch(e){setError(shortError(e))}finally{setDescriptionBusy(false)}}}>{descriptionBusy?<HsaLoader size={16}/>:<Sparkles size={16}/>} {descriptionBusy?'جارٍ تحليل المنهج…':'توليد وصف أكاديمي باللغتين'}</button>}<p className="helper-text">يُصاغ وصف جديد من محتوى المناهج عبر خدمة الذكاء الاصطناعي، وليس اقتباسًا من الكتب. راجعه قبل الحفظ.</p></section><div className="modal-actions"><button type="button" className="outline-btn" onClick={()=>setDialog('')}>إلغاء</button><button className="primary-btn" disabled={saving||descriptionBusy}><Check size={16}/> حفظ بيانات المادة</button></div></form>}
-       {subjectSettingsTab==='content'&&<section className="curriculum-setting-card"><h3><FolderOpen size={18}/> المناهج المرتبطة</h3>{library.lessons.filter(l=>l.subject_id===editingSubjectId).map(l=><div className="curriculum-lesson-row" key={l.id}><div><strong dir="auto">{l.title}</strong><small>{library.sections.filter(s=>s.lesson_id===l.id).length} فقرة · {l.is_published?'منشور':'مخفي'}</small></div><button className="outline-btn" onClick={()=>{setDialog('');openLesson(l.id)}}>فتح المنهج <ChevronLeft size={15}/></button></div>)}{!editingSubjectStats.lessons&&<p className="helper-text">لم يُرفع منهج لهذه المادة بعد.</p>}{isAdmin&&<button className="primary-btn" onClick={()=>{setSubjectId(editingSubjectId);startImport()}}><Upload size={16}/> استيراد منهج</button>}</section>}
-       {subjectSettingsTab==='danger'&&isAdmin&&<section className="curriculum-setting-card curriculum-danger"><h3><Trash2 size={18}/> حذف المادة</h3><p>حذف المادة يؤدي إلى حذف جميع دروسها وفقراتها نهائيًا. يتطلب اتصالًا بالإنترنت.</p><button className="outline-btn danger-btn" disabled={saving} onClick={async()=>{await deleteSubject();}}>حذف المادة نهائيًا</button></section>}
+       {subjectSettingsTab==='content'&&<section className="curriculum-setting-card"><h3><FolderOpen size={18}/> الشابترات المرتبطة</h3>{library.lessons.filter(l=>l.subject_id===editingSubjectId).map(l=><div className="curriculum-lesson-row" key={l.id}><div><strong dir="auto">{l.title}</strong><small>{library.sections.filter(s=>s.lesson_id===l.id).length} فقرة · {l.is_published?'منشور':'مخفي'}</small></div><button className="outline-btn" onClick={()=>startChapterSettings(l)}>إعدادات الشابتر <ChevronLeft size={15}/></button></div>)}{!editingSubjectStats.lessons&&<p className="helper-text">لم يُرفع منهج لهذه المادة بعد.</p>}{isAdmin&&<button className="primary-btn" onClick={()=>{setSubjectId(editingSubjectId);startImport()}}><Upload size={16}/> استيراد منهج</button>}</section>}
+       {subjectSettingsTab==='danger'&&isAdmin&&<section className="curriculum-setting-card curriculum-danger"><h3><Trash2 size={18}/> حذف المادة</h3><p>حذف المادة يؤدي إلى حذف جميع دروسها وفقراتها نهائيًا. يتطلب اتصالًا بالإنترنت.</p><button className="outline-btn danger-btn" disabled={saving} onClick={()=>requestLibraryDelete('subjects',[editingSubjectId])}>حذف المادة نهائيًا</button></section>}
       </div>
     </Modal>}
-    {canReview&&dialog==='lesson-settings'&&activeLesson&&<Modal wide title="إعدادات المنهج" subtitle={activeLesson.title} onClose={()=>setDialog('')}>
+    {canReview&&!libraryDelete&&dialog==='lesson-settings'&&activeLesson&&<Modal wide title="إعدادات الشابتر" subtitle={activeLesson.title} onClose={()=>setDialog('')}>
       <div className="modal-body form-stack curriculum-settings">
        <div className="curriculum-overview"><div><span>الفقرات</span><strong>{lessonStats.total}</strong></div><div><span>مترجمة</span><strong>{lessonStats.translated}</strong></div><div><span>ترجمة ناقصة</span><strong>{lessonStats.missing}</strong></div><div><span>معتمدة</span><strong>{lessonStats.percent}%</strong></div></div>
-       <section className="curriculum-setting-card"><h3><BookOpen size={18}/> معلومات المنهج والنشر</h3><div className="curriculum-lesson-row"><div><strong dir="auto">{activeLesson.title}</strong><small>{activeLesson.is_published?'منشور للمستخدمين':'مخفي عن المستخدمين'}</small></div><button className="outline-btn" onClick={()=>{setEditingLessonTitle(activeLesson.title);setDialog('lesson-edit')}}><Pencil size={15}/> تعديل الاسم</button></div>{isAdmin&&<button className="outline-btn" disabled={!!visibilityBusy} onClick={()=>changeVisibility(activeLesson)}>{activeLesson.is_published?<EyeOff size={16}/>:<Eye size={16}/>} {activeLesson.is_published?'إخفاء المنهج':'نشر المنهج'}</button>}</section>
+       <section className="curriculum-setting-card"><h3><BookOpen size={18}/> بيانات الشابتر والنشر</h3><div className="curriculum-lesson-row"><div><strong dir="auto">{activeLesson.title}</strong><small>{activeLesson.is_published?'منشور للمستخدمين':'مخفي عن المستخدمين'}</small></div><button className="outline-btn" onClick={()=>{setEditingLessonTitle(activeLesson.title);setDialog('lesson-edit')}}><Pencil size={15}/> تعديل الاسم</button></div>{isAdmin&&<button className="outline-btn" disabled={!!visibilityBusy} onClick={()=>changeVisibility(activeLesson)}>{activeLesson.is_published?<EyeOff size={16}/>:<Eye size={16}/>} {activeLesson.is_published?'إخفاء المنهج':'نشر المنهج'}</button>}</section>
        <section className="curriculum-setting-card"><h3><Languages size={18}/> إدارة الفقرات والترجمة</h3><p>راجع النص الأصلي والترجمة والشرح من مكان واحد.</p><div className="curriculum-action-grid"><button className="outline-btn" onClick={()=>{stop();setDocumentMode('review');setDialog('')}}><ShieldCheck size={17}/> التدقيق والاعتماد</button><button className="outline-btn" onClick={editSection} disabled={!current}><Pencil size={16}/> تعديل الفقرة الحالية</button>{isAdmin&&<><button className="outline-btn" onClick={()=>{setConsent(false);setBulkIncludeExplanations(false);setBulkReplaceTranslation(false);setDialog('generate-lesson')}}><Languages size={16}/> ترجمة المنهج كاملًا</button><button className="outline-btn" onClick={()=>{setConsent(false);setDialog('translate-one')}} disabled={!current}><Languages size={16}/> تحسين ترجمة الفقرة</button><button className="outline-btn" onClick={()=>{setConsent(false);setBulkIncludeExplanations(true);setBulkReplaceTranslation(false);setDialog('generate-lesson')}}><Sparkles size={16}/> شرح فقرات المنهج</button><button className="outline-btn" disabled={!current} onClick={()=>{setConsent(false);setDialog('generate')}}><Sparkles size={16}/> شرح الفقرة الحالية</button></>}</div></section>
        {isAdmin&&<details className="curriculum-setting-card curriculum-danger"><summary>إدارة متقدمة</summary><p>حذف المنهج يزيل فقراته وترجماته من المكتبة نهائيًا.</p><button className="outline-btn danger-btn" disabled={saving} onClick={deleteLesson}><Trash2 size={15}/> حذف المنهج</button></details>}
       </div>

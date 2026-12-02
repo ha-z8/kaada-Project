@@ -86,8 +86,10 @@ test('teaching role is server-limited to academic corrections, without manage/im
  assert.match(headings,/teacher_lesson_guard/);
  assert.match(app,/const isTeacher=Boolean\(session\)&&role==='teacher'/);
  assert.match(app,/const canReview=isStaff/);
- assert.match(app,/\{subjectSettingsTab==='danger'&&isAdmin&&<section[\s\S]*?onClick=\{async\(\)=>\{await deleteSubject\(\);\}\}/);
- assert.match(app,/const deleteSubject = async\(\)=>\{\s*if\(!isAdmin\|\|!subjectId\)return;/);
+ assert.match(app,/\{subjectSettingsTab==='danger'&&isAdmin&&<section[\s\S]*?requestLibraryDelete\('subjects',\[editingSubjectId\]\)/);
+ assert.match(app,/const requestLibraryDelete=\(kind,ids,scope=null\)=>\{\s*if\(!isAdmin\|\|demo\|\|saving\)return;/);
+ const library=await source('src/components/LibraryManagement.jsx');
+ assert.match(library,/\{isAdmin&&selecting&&<SelectionTools/);
  assert.match(app,/\{canReview&&dialog==='edit'/);
 });
 

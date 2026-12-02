@@ -273,3 +273,5 @@ export async function addLessonBundle(subjectId, chapters, file, userId) {
 }
 
 export async function generateSubjectDescription(subjectId){const {data,error}=await supabase.auth.getSession();if(error)throw error;return requestSubjectDescription(subjectId,data?.session?.access_token);}
+
+export async function deleteLibraryItems(kind,ids,subjectId=null){if(!['subjects','lessons'].includes(kind)||!Array.isArray(ids)||!ids.length||new Set(ids).size!==ids.length||kind==='lessons'&&!subjectId||kind==='subjects'&&subjectId)throw Error('حدد عناصر صحيحة للحذف.');const {data,error}=await supabase.rpc('delete_library_items',{p_kind:kind,p_ids:ids,p_subject_id:subjectId});if(error)throw error;if(data!==ids.length)throw Error('لم يتم تأكيد حذف العناصر المحددة.');return data;}
