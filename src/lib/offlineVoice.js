@@ -7,6 +7,7 @@ export {OFFLINE_VOICE_PACKS,OFFLINE_VOICE_EVENT,isOnDeviceVoice,findOfflineVoice
  from './voiceManifest.js';
 
 const MODELS_DIR='hsa-compat-voices-v1';
+const AUDIO_CACHE='hsa-device-generated-audio-v1';
 const RUNTIME_CACHE='hsa-compat-runtime-v1';
 const MIN_MODEL_SIZE=1024*1024;
 const REQUIRED_RUNTIME_FILES=['/tts-runtime/piper_phonemize.wasm',
@@ -267,15 +268,27 @@ export async function installRecommendedOfflineVoices(){
  }
  return installed;
 }
-export async function synthesizeOfflineVoice(text,id){
+export async function synthesizeOfflineVoice(text,id,{offlineOnly=false,cacheScope=''}={}){
  const pack=findOfflineVoice(id);
  if(!pack)throw Error('لم يُعثر على الصوت المختار.');
  if(pack.supported===false)throw Error(pack.unavailableReason||'تعذّر التحقق من النموذج الصوتي.');
  const content=await readInstalledModel(pack);
  if(!content)throw Error('الصوت '+pack.label+' غير محمّل. نزّله من استوديو الأصوات أولًا.');
  const task=synthesisQueue.then(async()=>{
+  if(offlineOnly&&!await runtimePresent())throw Error('ملفات تشغيل الصوت ناقصة؛ جهّز الصوت أولًا.');
   await cacheTtsRuntime();
-  return synthesizeInWorker(String(text||''),pack,content.modelBlob,content.config);
+  let cache,key;
+  if(cacheScope){
+   try{
+    cache=await caches.open(AUDIO_CACHE);
+    const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify([cacheScope,pack.id,String(text)])));
+    key='/local-audio/'+encodeURIComponent(cacheScope)+'/'+Array.from(new Uint8Array(bytes),v=>v.toString(16).padStart(2,'0')).join('');
+    const hit=await cache.match(key);if(hit)return hit.blob();
+   }catch{cache=null;}
+  }
+  const blob=await synthesizeInWorker(String(text||''),pack,content.modelBlob,content.config);
+  if(cache&&key)await cache.put(key,new Response(blob,{headers:{'Content-Type':'audio/wav'}}));
+  return blob;
  });
  synthesisQueue=task.catch(()=>{});
  return task;
@@ -417,3 +430,5 @@ export function speakOfflineVoiceParts(parts,speed,onStart,onDone,onError,prefer
  });
  return ()=>{if(activePlayback===player)stopOfflineVoice();else player.cancelled=true};
 }
+
+export async function clearGeneratedAudio(scope){const cache=await caches.open(AUDIO_CACHE);const prefix='/local-audio/'+encodeURIComponent(scope)+'/';for(const req of await cache.keys())if(new URL(req.url).pathname.startsWith(prefix))await cache.delete(req);}

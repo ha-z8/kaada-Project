@@ -17,10 +17,10 @@ const files=await readdir('dist/assets');
 const workerFile=files.find(name=>/^piperWorker-[\w-]+\.js$/.test(name));
 assert.ok(workerFile,'Missing compiled Piper Web Worker asset');
 const language=process.env.HSA_VOICE_LANGUAGE==='ar'?'ar':'en';
-const voice=findOfflineVoice(language==='ar'?'piper:ar_JO-kareem-medium':'piper:en_GB-alan-medium');
+const voice=findOfflineVoice(process.env.HSA_VOICE_ID||(language==='ar'?'piper:ar_JO-kareem-medium':'piper:en_US-joe-medium'));
 assert.ok(voice);
-const prepareLabel=language==='ar'?'تجهيز الصوت العربي':'تجهيز الصوت الإنجليزي';
-const previewLabel=language==='ar'?'تجربة كريم المحلي':'تجربة Noah المحلي';
+const prepareLabel='تنزيل الصوت';
+const previewLabel='تجربة';
 const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview',
  '--host','127.0.0.1','--port','4174','--strictPort'],{stdio:'ignore'});
 let browser,context;
@@ -106,14 +106,13 @@ try{
   // Exercise the actual preparation flow, including model download, OPFS writes and synthesis.
   await page.getByRole('button',{name:'مركز الاتصال والمزامنة'}).click();
   await page.locator('.offline-voice-details summary').click();
-  await page.getByRole('button',{name:prepareLabel,exact:true}).click();
-  await page.getByRole('button',{name:'تأكيد التنزيل',exact:true}).click();
-  await page.waitForFunction(lang=>JSON.parse(localStorage.getItem('hsa-independent-voice-ready-v2')||'{}')[lang]===true,language,{timeout:150000});
+  await page.locator('.hsa-local-voice-card').filter({hasText:voice.label}).getByRole('button',{name:prepareLabel,exact:true}).click();
+  await page.waitForFunction(id=>JSON.parse(localStorage.getItem('hsa-four-neural-voices-v1')||'{}')[id]===true,voice.id,{timeout:150000});
   const stored=await page.evaluate(async key=>{const root=await navigator.storage.getDirectory();const dir=await root.getDirectoryHandle('hsa-compat-voices-v1');const file=await (await dir.getFileHandle(key+'.onnx')).getFile();return file.size;},voice.modelKey);
   assert.equal(stored,model.bytes);console.log('PASS '+language+' independent voice prepared through actual UI and stored in OPFS');
-  await page.getByRole('button',{name:previewLabel,exact:true}).click();
+  await page.locator('.hsa-local-voice-card').filter({hasText:voice.label}).getByRole('button',{name:previewLabel,exact:true}).click();
   await page.waitForFunction(()=>window.__localPlayback.some(p=>p.ended&&p.state==='running'&&p.duration>0&&p.rms>.0001),{},{timeout:150000});
-  await page.getByRole('button',{name:previewLabel,exact:true}).waitFor({timeout:30000});
+  await page.locator('.hsa-local-voice-card').filter({hasText:voice.label}).getByRole('button',{name:previewLabel,exact:true}).waitFor({timeout:30000});
   console.log('PASS '+language+' local voice actual Web Audio playback from UI');
  }
  const online=await run(false);
@@ -129,9 +128,9 @@ try{
   await page.reload({waitUntil:'domcontentloaded',timeout:35000});
   await page.getByRole('button',{name:'مركز الاتصال والمزامنة'}).click({timeout:25000});
   await page.locator('.offline-voice-details summary').click();
-  await page.getByRole('button',{name:previewLabel,exact:true}).click();
+  await page.locator('.hsa-local-voice-card').filter({hasText:voice.label}).getByRole('button',{name:previewLabel,exact:true}).click();
   await page.waitForFunction(()=>window.__localPlayback.some(p=>p.ended&&p.state==='running'&&p.duration>0&&p.rms>.0001),{},{timeout:150000});
-  await page.getByRole('button',{name:previewLabel,exact:true}).waitFor({timeout:30000});
+  await page.locator('.hsa-local-voice-card').filter({hasText:voice.label}).getByRole('button',{name:previewLabel,exact:true}).waitFor({timeout:30000});
   console.log('PASS '+language+' local voice actual playback after offline reload');
  }
 }catch(error){

@@ -12,65 +12,8 @@ const LANGUAGES=[
 const SPEEDS=[.85,1,1.15,1.3,1.5];
 function SettingsGroup({title,subtitle,icon,children,initiallyOpen=false,className=''}){return <StudySettingsGroup title={title} summary={subtitle} icon={icon} initiallyOpen={initiallyOpen} className={className}>{children}</StudySettingsGroup>}
 function VoiceSelection({language,groups,selected,onSelect,onPreview,previewing}){
- const arabic=language==='ar';
- const title=arabic?'الأصوات العربية':'الأصوات الإنجليزية';
- const online=navigator.onLine!==false;
- const genders=[{key:'female',title:'أصوات نسائية'},{key:'male',title:'أصوات رجالية'}];
- const slots=genders.flatMap(({key})=>Array.from({length:3},(_,index)=>({
-  speaker:groups?.[key]?.[index]||null,label:groups?.[key]?.[index]?.label||VOICE_NAMES[language][key][index],gender:key,index
- }))).filter(v=>v.speaker?.id&&v.speaker.localService===false);
- const available=slots.filter(v=>v.speaker?.id&&v.speaker.localService===false);
- const chosen=available.find(v=>v.speaker.id===selected);
- const compatible=(groups?.other||[]).filter(v=>v.compatibility||v.localService===false);
- useNotice(!available.length&&!(groups?.other||[]).some(v=>v.localService===false)?'بعض الأصوات غير متاحة على جهازك':'','info');
- return <div className={'voice-lang-block '+(arabic?'voice-lang-ar':'voice-lang-en')} dir="rtl">
-  <div className="voice-lang-title">
-   <strong>{title}</strong>
-   <small>{available.length+compatible.filter(v=>v.localService===false).length} أصوات متصلة</small>
-  </div>
-  {compatible.map(auto=><div key={auto.id} className="compat-voice-choice"><button className="outline-btn" aria-pressed={selected===auto.id} onClick={()=>onSelect(auto.id)}>{auto.label}</button><button className="outline-btn" onClick={()=>onPreview(language,auto.id)}><Play size={14}/> تجربة</button></div>)}
-  {chosen&&<div className="voice-current-summary" aria-live="polite">
-   <Check size={14}/><span>الصوت المختار: {chosen.label}</span>
-  </div>}
-  {genders.filter(group=>slots.some(v=>v.gender===group.key)).map(group=>
-   <section className="voice-new-group" key={group.key}>
-    <div className="voice-new-heading"><strong>{group.title}</strong>
-     <small>{slots.filter(v=>v.gender===group.key&&v.speaker?.id).length} متاحة</small>
-    </div>
-    <div className="voice-new-grid">
-     {slots.filter(v=>v.gender===group.key).map(({speaker,label,index})=>{
-      const ready=Boolean(speaker?.id&&speaker.localService===false);
-      const id=speaker?.id||'';
-      const selectedNow=ready&&selected===id;
-      const listeningNow=ready&&previewing===language+':'+id;
-      return <div key={language+':'+group.key+':'+index}
-       className={'voice-new-item'+(selectedNow?' voice-new-current':'')+(!ready?' voice-new-unavailable':'')}>
-       <button type="button" className="voice-new-select"
-        disabled={!ready||!online} aria-pressed={selectedNow}
-        aria-label={ready?'اختيار الصوت '+label:label+' غير متوفر في هذا المتصفح'}
-        onClick={()=>ready&&onSelect(id)}>
-        <span className="voice-avatar" aria-hidden="true">{label[0]}</span>
-        <span className="voice-name"><strong dir="auto">{label}</strong>
-         <small>{ready?(online?'متاح':'يتطلب إنترنت'):'غير متوفر على هذا الجهاز'}</small>
-         
-        </span>
-        {selectedNow&&<Check size={17} className="voice-new-check" aria-hidden="true"/>}
-       </button>
-       <button type="button" className={'voice-sample'+(listeningNow?' voice-sample-playing':'')}
-        disabled={!ready||!online}
-        title={ready?'تجربة الصوت '+label:'لا يوجد صوت مختلف لهذه الخانة'}
-        aria-label={ready?(listeningNow?'إيقاف تجربة '+label:'تجربة صوت '+label):'الصوت '+label+' غير متوفر'}
-        onClick={()=>ready&&onPreview(language,id)}>
-        {listeningNow?<><Square size={14}/> إيقاف</>:ready?<><Play size={14}/> تجربة الصوت</>:'غير متوفر'}
-       </button>
-      </div>;
-     })}
-    </div>
-   </section>
-  )}
-
-
- </div>;
+ const choices=[...(groups?.male||[]),...(groups?.female||[])];
+ return <div className="voice-lang-block"><div className="voice-lang-title"><strong>{language==='ar'?'الصوت العربي':'الصوت الإنجليزي'}</strong></div><div className="voice-new-grid">{choices.map(v=><div key={v.id} className={'voice-new-item'+(selected===v.id?' voice-new-current':'')}><button type="button" className="voice-new-select" aria-pressed={selected===v.id} onClick={()=>onSelect(v.id)}><span className="voice-avatar">{v.label[0]}</span><span className="voice-name"><strong dir="auto">{v.label}</strong><small>{v.gender==='female'?'نسائي':'رجالي'} · {v.ready?'جاهز':'يحتاج تنزيلًا'}</small></span>{selected===v.id&&<Check size={17}/>}</button><button type="button" className="voice-sample" disabled={!v.ready} onClick={()=>onPreview(language,v.id)}>{previewing===language+':'+v.id?<Square size={14}/>:<Play size={14}/>} تجربة</button></div>)}</div></div>
 }
 export default function StudyAudioPanel({
  current,sectionIndex,sectionCount,purpose,track,onPurposeChange,onTrackChange,explanationOnly=false,
@@ -142,16 +85,16 @@ export default function StudyAudioPanel({
        {track==='mixed'&&<p className="modern-language-hint"><Languages size={15}/> {explanationOnly?'يقرأ الشرح الإنجليزي ثم العربي لنفس المقطع.':'يقرأ الإنجليزي ثم الترجمة العربية لنفس المقطع، بعدها ينتقل للمقطع التالي تلقائيًا.'}</p>}
      </SettingsGroup>
      <SettingsGroup title="الأصوات" subtitle="العربية والإنجليزية" icon={Mic2} initiallyOpen={false}>
-       <p className="player-hint">تختلف الأصوات المتاحة باختلاف الجهاز والمتصفح.</p>
+       <p className="player-hint">أربعة أصوات عصبية ثابتة، تعمل داخل الجهاز بعد تنزيلها.</p>
        <div className="modern-voice-stack">
         {<VoiceSelection language="en" groups={enVoices} selected={selectedEnVoice} onSelect={onEnglishVoiceChange} onPreview={onPreviewVoice} previewing={previewingVoice}/>}
         {<VoiceSelection language="ar" groups={arVoices} selected={selectedArVoice} onSelect={onArabicVoiceChange} onPreview={onPreviewVoice} previewing={previewingVoice}/>}
        </div>
        <button type="button" className="outline-btn" onClick={onRefreshVoices}>
-        <RotateCcw size={15}/> تحديث قائمة الأصوات المتصلة
+        <RotateCcw size={15}/> تحديث حالة الأصوات
        </button>
       </SettingsGroup>
-      <SettingsGroup title="الصوت دون إنترنت" subtitle="كريم · Noah" icon={Download}><VoiceCompatibilitySetup onPrepared={(lang,id)=>lang==='ar'?onArabicVoiceChange(id):onEnglishVoiceChange(id)}/></SettingsGroup>
+      <SettingsGroup title="الصوت دون إنترنت" subtitle="أربعة أصوات عصبية" icon={Download}><VoiceCompatibilitySetup onPrepared={(lang,id)=>lang==='ar'?onArabicVoiceChange(id):onEnglishVoiceChange(id)}/></SettingsGroup>
       <SettingsGroup title="إعدادات التشغيل" subtitle={'السرعة '+speed+'× · '+(continueListening?'تلقائي':'مقطع واحد')} icon={Settings2}>
        <div className="modern-settings-line"><span>سرعة القراءة</span><div className="modern-speed-pills">
          {SPEEDS.map(value=><button key={value} type="button" className={speed===value?'selected':''} onClick={()=>onSpeedChange(value)}>{value}×</button>)}
