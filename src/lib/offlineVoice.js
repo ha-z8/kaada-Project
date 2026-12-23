@@ -284,7 +284,7 @@ export async function synthesizeOfflineVoice(text,id,{offlineOnly=false,cacheSco
     const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify([cacheScope,pack.id,String(text)])));
     key='/local-audio/'+encodeURIComponent(cacheScope)+'/'+Array.from(new Uint8Array(bytes),v=>v.toString(16).padStart(2,'0')).join('');
     const hit=await cache.match(key);if(hit)return hit.blob();
-   }catch{cache=null;}
+   }catch{throw Error('تعذّر فتح مخزن الصوت المحلي. تحقق من مساحة الجهاز وإعدادات المتصفح.');}
   }
   const blob=await synthesizeInWorker(String(text||''),pack,content.modelBlob,content.config);
   if(cache&&key)await cache.put(key,new Response(blob,{headers:{'Content-Type':'audio/wav'}}));
