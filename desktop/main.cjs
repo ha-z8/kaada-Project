@@ -3,6 +3,8 @@ const {createStore}=require('./db.cjs');
 const fs=require('node:fs');
 const path=require('node:path');
 const http=require('node:http');
+const trace=message=>{if(process.env.HSA_TEST_LOG)try{fs.appendFileSync(process.env.HSA_TEST_LOG,new Date().toISOString()+' '+message+'\n');}catch{}};
+trace('main module start: '+process.versions.electron);
 const data=path.resolve(process.env.HSA_DATA_DIR||path.join(process.env.PORTABLE_EXECUTABLE_DIR||process.env.LOCALAPPDATA||app.getPath('home'),'HSA Study Data'));
 fs.mkdirSync(data,{recursive:true});fs.mkdirSync(path.join(data,'profile'),{recursive:true});
 app.setPath('userData',path.join(data,'profile'));app.setPath('sessionData',path.join(data,'profile'));
@@ -16,8 +18,9 @@ function serve(){return new Promise((resolve,reject)=>{server=http.createServer(
  });server.once('error',reject);server.listen(47831,'127.0.0.1',resolve);});}
 function trusted(e){if(!win||e.sender!==win.webContents||e.senderFrame!==win.webContents.mainFrame||new URL(e.senderFrame.url).origin!==origin)throw Error('طلب غير موثوق.');}
 async function launch(){
+ trace('app ready');
  if(!fs.existsSync(path.join(root,'desktop.html')))throw Error('شغّل npm run desktop:build أولًا.');
- await serve();db=createStore(data);
+ await serve();trace('local static server ready');db=createStore(data);trace('SQLite ready');
  const ses=session.defaultSession;
  ses.setPermissionRequestHandler((_wc,_permission,callback)=>callback(false));
  ses.setPermissionCheckHandler(()=>false);
@@ -42,11 +45,11 @@ async function launch(){
  win.webContents.on('will-navigate',(e,url)=>{if(url!==origin+'/desktop.html')e.preventDefault();});
  win.webContents.on('will-attach-webview',e=>e.preventDefault());
  win.webContents.on('render-process-gone',()=>{network=false;account=null;});
- win.once('ready-to-show',()=>win.show());await win.loadURL(origin+'/desktop.html');
+ win.once('ready-to-show',()=>win.show());trace('window created');await win.loadURL(origin+'/desktop.html');trace('renderer loaded');
 }
 if(!app.requestSingleInstanceLock())app.quit();else{
  app.on('second-instance',()=>{if(win){if(win.isMinimized())win.restore();win.focus();}});
- app.whenReady().then(launch).catch(e=>{dialog.showErrorBox('HSA 4 Study',String(e.message));app.quit();});
+ app.whenReady().then(launch).catch(e=>{trace('launch error: '+e.message);console.error(e);dialog.showErrorBox('HSA 4 Study',String(e.message));app.quit();});
  app.on('window-all-closed',()=>app.quit());
  app.on('before-quit',()=>{network=false;try{db?.close();}catch{}server?.close();});
 }

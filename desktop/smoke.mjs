@@ -1,13 +1,13 @@
 import { _electron as electron } from 'playwright';
-import {mkdtemp,rm} from 'node:fs/promises';
+import {mkdtemp,rm,readFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {resolve,join} from 'node:path';
 import assert from 'node:assert/strict';
 const dir=await mkdtemp(join(tmpdir(),'hsa-desktop-smoke-'));
-const executablePath=resolve('desktop/node_modules/electron/dist/electron.exe');
+const executablePath=resolve('desktop/node_modules/electron/dist',process.platform==='win32'?'electron.exe':'electron');
 let app;
 try{
- app=await electron.launch({executablePath,args:[resolve('desktop')],env:{...process.env,HSA_DATA_DIR:dir},timeout:60000});
+ app=await electron.launch({executablePath,args:[resolve('desktop'),...(process.platform==='linux'?['--no-sandbox','--disable-gpu']:[])],env:{...process.env,HSA_DATA_DIR:dir,HSA_TEST_LOG:join(dir,'startup.log'),ELECTRON_ENABLE_LOGGING:'1'},timeout:60000});
  let page=await app.firstWindow();
  page.on('pageerror',e=>console.error('renderer page error',e));
  await page.getByRole('heading',{name:'إعداد حساب المالك'}).waitFor();
@@ -26,7 +26,7 @@ try{
  await page.getByRole('button',{name:'بحث',exact:true}).click();
  await page.getByText('Test / Offline test · فقرة 1').waitFor();
  await app.close();app=null;
- app=await electron.launch({executablePath,args:[resolve('desktop')],env:{...process.env,HSA_DATA_DIR:dir},timeout:60000});
+ app=await electron.launch({executablePath,args:[resolve('desktop'),...(process.platform==='linux'?['--no-sandbox','--disable-gpu']:[])],env:{...process.env,HSA_DATA_DIR:dir,HSA_TEST_LOG:join(dir,'startup.log'),ELECTRON_ENABLE_LOGGING:'1'},timeout:60000});
  page=await app.firstWindow();
  await page.getByRole('heading',{name:'تسجيل الدخول'}).waitFor();
  await page.getByLabel('اسم المستخدم',{exact:true}).fill('owner');
@@ -34,4 +34,4 @@ try{
  await page.getByRole('button',{name:'دخول',exact:true}).click();
  await page.getByText('Offline test',{exact:true}).waitFor();
  console.log('PASS real Electron login, SQLite import, search and data persistence after restart');
-}finally{await app?.close();await rm(dir,{recursive:true,force:true,maxRetries:5,retryDelay:500})}
+}catch(error){try{console.error('STARTUP LOG:',await readFile(join(dir,'startup.log'),'utf8'));}catch{}throw error;}finally{await app?.close();await rm(dir,{recursive:true,force:true,maxRetries:5,retryDelay:500})}

@@ -18,11 +18,24 @@ jobs:
       - run: npm install --prefix desktop --no-audit --no-fund
       - run: npm run desktop:test
       - run: npm run desktop:build
+        id: desktop_build
       - run: npm install --no-save --package-lock=false playwright
+      - name: Electron runtime diagnostic
+        shell: pwsh
+        run: |
+          $env:ELECTRON_RUN_AS_NODE="1"
+          & desktop/node_modules/electron/dist/electron.exe -e "console.log(process.versions); console.log(require('node:sqlite').DatabaseSync.name)"
+          Remove-Item Env:ELECTRON_RUN_AS_NODE
       - run: node desktop/smoke.mjs
+        env:
+          DEBUG: pw:browser
       - run: node desktop/model-smoke.mjs
+        env:
+          DEBUG: pw:browser
       - run: npm --prefix desktop run pack:win
+        if: ${{ always() && steps.desktop_build.outcome == 'success' }}
       - uses: actions/upload-artifact@v4
+        if: ${{ always() && steps.desktop_build.outcome == 'success' }}
         with:
           name: HSA-4-Study-Windows
           path: release-desktop/*.exe
@@ -40,3 +53,23 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: HSA_VOICE_LANGUAGE=ar HSA_VOICE_ID=piper:hsa-emirati-female node scripts/voice-inference-smoke.mjs
       - run: node scripts/local-translation-smoke.mjs
+
+  desktop-linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-audit --no-fund
+      - run: npm install --prefix desktop --no-audit --no-fund
+      - run: npm run desktop:build
+      - run: npm install --no-save --package-lock=false playwright
+      - run: npx playwright install --with-deps chromium
+      - run: xvfb-run -a node desktop/smoke.mjs
+        env:
+          DEBUG: pw:browser
+      - run: xvfb-run -a node desktop/model-smoke.mjs
+        env:
+          DEBUG: pw:browser
