@@ -7,7 +7,7 @@
 1. ثبّت Node.js 24 LTS وVS Code. نزّل فرع `desktop-local-app` وافتح مجلد المشروع الذي يحتوي package.json.
 2. افتح Terminal (PowerShell) ونفّذ:
    ```powershell
-   npm ci
+   npm install
    npm install --prefix desktop
    npm run desktop:test
    npm run desktop:start

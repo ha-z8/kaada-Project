@@ -11,9 +11,9 @@ try{
  let page=await app.firstWindow();
  page.on('pageerror',e=>console.error('renderer page error',e));
  await page.getByRole('heading',{name:'إعداد حساب المالك'}).waitFor();
- await page.getByText('الاسم',{exact:true}).locator('input').fill('Test Owner');
- await page.getByText('اسم المستخدم',{exact:true}).locator('input').fill('owner');
- await page.getByText('كلمة المرور',{exact:true}).locator('input').fill('test-password');
+ await page.getByLabel('الاسم',{exact:true}).fill('Test Owner');
+ await page.getByLabel('اسم المستخدم',{exact:true}).fill('owner');
+ await page.getByLabel('كلمة المرور',{exact:true}).fill('test-password');
  await page.getByRole('button',{name:'إنشاء الحساب',exact:true}).click();
  await page.getByRole('heading',{name:'المناهج',exact:true}).waitFor();
  const id=await page.evaluate(async()=>window.hsaDesktop.call('importLesson',{title:'Offline test',subject:'Test',fileName:'test.txt',mime:'text/plain',bytes:new TextEncoder().encode('Test 25'),sections:[{text:'Test 25'}]}));
@@ -29,8 +29,8 @@ try{
  app=await electron.launch({executablePath,args:[resolve('desktop')],env:{...process.env,HSA_DATA_DIR:dir},timeout:60000});
  page=await app.firstWindow();
  await page.getByRole('heading',{name:'تسجيل الدخول'}).waitFor();
- await page.getByText('اسم المستخدم',{exact:true}).locator('input').fill('owner');
- await page.getByText('كلمة المرور',{exact:true}).locator('input').fill('test-password');
+ await page.getByLabel('اسم المستخدم',{exact:true}).fill('owner');
+ await page.getByLabel('كلمة المرور',{exact:true}).fill('test-password');
  await page.getByRole('button',{name:'دخول',exact:true}).click();
  await page.getByText('Offline test',{exact:true}).waitFor();
  console.log('PASS real Electron login, SQLite import, search and data persistence after restart');

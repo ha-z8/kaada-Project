@@ -14,12 +14,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: npm ci
+      - run: npm install --no-audit --no-fund
       - run: npm install --prefix desktop --no-audit --no-fund
       - run: npm run desktop:test
       - run: npm run desktop:build
       - run: npm install --no-save --package-lock=false playwright
       - run: node desktop/smoke.mjs
+      - run: node desktop/model-smoke.mjs
       - run: npm --prefix desktop run pack:win
       - uses: actions/upload-artifact@v4
         with:
@@ -33,7 +34,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: npm ci
+      - run: npm install --no-audit --no-fund
       - run: npm run build
       - run: npm install --no-save --package-lock=false playwright
       - run: npx playwright install --with-deps chromium

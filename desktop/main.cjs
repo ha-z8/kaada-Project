@@ -37,7 +37,7 @@ async function launch(){
    return {ok:true,value};
   }catch(error){return {ok:false,error:String(error.message||error).replace(/UNIQUE constraint failed[^\n]*/,'اسم المستخدم أو الاسم موجود مسبقًا.')};}
  });
- win=new BrowserWindow({width:1440,height:940,minWidth:820,minHeight:620,show:false,title:'HSA 4 Study',autoHideMenuBar:true,webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true,webSecurity:true,spellcheck:false}});
+ win=new BrowserWindow({width:1440,height:940,minWidth:820,minHeight:620,show:false,title:'HSA 4 Study',autoHideMenuBar:true,webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true,webSecurity:true,autoplayPolicy:"no-user-gesture-required",spellcheck:false}});
  win.webContents.setWindowOpenHandler(()=>({action:'deny'}));
  win.webContents.on('will-navigate',(e,url)=>{if(url!==origin+'/desktop.html')e.preventDefault();});
  win.webContents.on('will-attach-webview',e=>e.preventDefault());
