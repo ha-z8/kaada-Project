@@ -52,6 +52,9 @@ jobs:
         run: npx playwright install --with-deps chromium firefox webkit
       - name: Test browsers, phone layout and offline shell
         run: node scripts/browser-smoke.mjs
+      - name: Test private device library offline
+        if: success() || failure()
+        run: node scripts/device-study-smoke.mjs
       - name: Test actual English neural waveform
         if: success() || failure()
         run: node scripts/voice-inference-smoke.mjs

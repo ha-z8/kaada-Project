@@ -264,7 +264,7 @@ export default function AboutNarration({
       {voiceChoices.map(voice=><option key={voice.value}
        value={voice.value}>{voice.label}</option>)}
      </select>
-     <small dir="auto">{voiceChoices.find(choice=>choice.value===voiceName)?.compatibility||'اختيار تلقائي'}</small><VoiceCompatibilitySetup languages={['ar']} onPrepared={(_,id)=>{voiceNameRef.current=id;onVoiceChange(id);cancel();setPhase('stopped');setNotice('اضغط تشغيل لتجربة الصوت المستقل.')}}/>
+     <small dir="auto">{voiceChoices.find(choice=>choice.value===voiceName)?.compatibility||'صوت عصبي محلي'}</small><VoiceCompatibilitySetup languages={['ar']} onPrepared={(_,id)=>{voiceNameRef.current=id;onVoiceChange(id);cancel();setPhase('stopped');setNotice('اضغط تشغيل لتجربة الصوت المستقل.')}}/>
     </label>
     <label className="about-narration-speed">السرعة
      <select aria-label="سرعة الشرح" value={rate} onChange={e=>{
@@ -282,7 +282,7 @@ export default function AboutNarration({
    </div>
   </div>
   <p className="about-narration-notice" role="note"><AlertCircle size={14}/>
-    تختلف الأصوات المتاحة باختلاف الجهاز والمتصفح.
+    الأصوات ثابتة وتحتاج تنزيلًا مرة واحدة على هذا الجهاز.
    </p>
    {notice&&<p className="about-narration-notice" role="status">
    <AlertCircle size={14}/>{notice}

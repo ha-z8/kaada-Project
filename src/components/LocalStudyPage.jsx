@@ -20,7 +20,7 @@ export default function LocalStudyPage({library,voices,onVoiceChange,speed=1,vol
  const halt=()=>{cancel.current?.();cancel.current=null;stopSpeech();setPlaying('');};
  useEffect(()=>{mounted.current=true;refresh().catch(tell);return()=>{mounted.current=false;aborted.current=true;cancel.current?.();stopSpeech();};},[]);
  const open=async d=>{halt();setError('');setEdit(null);try{const p=await readDeviceParts(d.id);if(!mounted.current)return;setDoc(d);setParts(p);setPosition(0);setRemove(false);setProgress(null);}catch(e){tell(e);}};
- const run=async(label,fn)=>{if(job.current)return;job.current=true;aborted.current=false;setBusy(label);setError('');setProgress(null);try{await navigator.storage?.persist?.();await fn();}catch(e){tell(e);}finally{job.current=false;releaseLocalTranslator();if(mounted.current)setBusy('');}};
+ const run=async(label,fn)=>{if(job.current)return;job.current=true;aborted.current=false;setBusy(label);setError('');setProgress(null);try{try{await navigator.storage?.persist?.()}catch{}await fn();}catch(e){tell(e);}finally{job.current=false;releaseLocalTranslator();if(mounted.current)setBusy('');}};
  const add=async e=>{const file=e.target.files?.[0];e.target.value='';if(!file)return;await run('استيراد المنهج',async()=>{
   if(file.size>30*1024*1024)throw Error('الحد الأقصى للملف 30 ميجابايت.');
   const pdf=supportedImportType(file)==='pdf'?await extractPdfStudy(file):null;
