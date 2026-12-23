@@ -1022,6 +1022,7 @@ export default function App() {
         <button className="icon-btn mobile-only" onClick={()=>setDrawer(false)} aria-label="إغلاق القائمة"><X size={20}/></button>
       </div>
       <div className="side-scroll">
+        <button type="button" className={'side-nav device-study-nav '+(screen==='local-study'?'selected':'')} onClick={()=>{stop();setScreen('local-study');setDrawer(false)}}><HardDriveIcon size={19}/><span>مكتبتي المحلية</span></button>
         <SidebarNav
           menu={siteSettings.sidebarMenu}
           isAdmin={isAdmin} isStaff={isStaff} publicPages={publicPages} feedbackVisible={feedbackVisible} activeLesson={activeLesson}
@@ -1036,7 +1037,6 @@ export default function App() {
         />
       </div>
       <div className="sidebar-footer">
-        <button type="button" className="side-nav footer-action" onClick={()=>{stop();setScreen('local-study');setDrawer(false)}}><HardDriveIcon size={18}/><span>مكتبتي المحلية</span></button>
         <div className="account-card"><AccountAvatar path={isStaff?profile?.avatar_path:''} name={isStaff?profile?.display_name||profile?.username:'زائر المنصة'} size="small"/><div className="account-text"><strong>{isStaff?profile?.display_name||profile?.username:'زائر المنصة'}</strong><span>{isStaff?'@'+(profile?.username||''): 'تقدّمك محفوظ على هذا الجهاز'}</span></div></div>
         {isStaff?<button className="side-nav footer-action" onClick={logout}><LogOut size={18}/> تسجيل الخروج</button>:
          <button className="side-nav footer-action" onClick={()=>{setStaffLogin(true);setDrawer(false)}}><ShieldCheck size={18}/> دخول المشرفين وهيئة التدريس</button>}
@@ -1073,7 +1073,7 @@ export default function App() {
       </header>
       <main className="page-content">
         <FeedbackSyncNotice/>
-        {screen==='local-study'&&<LocalStudyPage key={session?.id||'device'} library={library} voices={{ar:effectiveArVoice,en:effectiveEnVoice}} onVoiceChange={(lang,id)=>lang==='ar'?setSelectedArVoice(id):setSelectedEnVoice(id)} speed={speed} volume={listeningVolume}/>}
+        {screen==='local-study'&&<LocalStudyPage key={session?.id||'device'} library={library} isStaff={isStaff} voices={{ar:effectiveArVoice,en:effectiveEnVoice}} onVoiceChange={(lang,id)=>lang==='ar'?setSelectedArVoice(id):setSelectedEnVoice(id)} speed={speed} volume={listeningVolume}/>}
         {isAdmin&&screen==='incidents'&&<IncidentCenter/>}
         {isAdmin&&screen==='feedback-admin'&&<FeedbackAdmin key={session.id} userId={session.id} onFormChange={feedbackChanged}/>}
         {screen==='feedback'&&(feedbackVisible?<PublicFeedback key={feedbackForm.version} form={feedbackForm} onBack={()=>setScreen(siteSettings.homePage)} onRefresh={()=>loadPublicFeedbackForm().then(setFeedbackForm).catch(()=>{})}/>:<div className="feedback-card"><h2>التقييم غير متاح حاليًا</h2><button className="outline-btn" onClick={()=>setScreen(siteSettings.homePage)}>العودة إلى المكتبة</button></div>)}
