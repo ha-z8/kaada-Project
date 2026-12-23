@@ -9,7 +9,7 @@
     "start": "electron .",
     "pack:win": "electron-builder --win nsis portable --x64",
     "migrate": "node migrate.cjs",
-    "test": "node --test db.test.cjs",
+    "test": "node --test db.test.cjs audio-language.test.mjs",
     "prepare:electron": "node node_modules/electron/install.js"
   },
   "dependencies": {
