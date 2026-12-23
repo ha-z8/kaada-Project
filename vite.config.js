@@ -16,12 +16,12 @@ async function listFiles(directory){
  }
  return result;
 }
-function copyLocalTtsRuntimePlugin(){
+function copyLocalTtsRuntimePlugin(outDir='dist'){
  return {
   name:'hsa-local-tts-runtime',
   apply:'build',
   async closeBundle(){
-   const destination=resolve('dist/tts-runtime');
+   const destination=resolve(outDir,'tts-runtime');
    await mkdir(destination,{recursive:true});
    const files=[];
    for(const name of ['piper_phonemize.data','piper_phonemize.wasm']){
@@ -42,9 +42,9 @@ function copyLocalTtsRuntimePlugin(){
   }
  };
 }
-function copyTranslationRuntimePlugin(){
+function copyTranslationRuntimePlugin(outDir='dist'){
  return {name:'hsa-local-translation-runtime',apply:'build',async closeBundle(){
-  const dest=resolve('dist/translation-runtime');await mkdir(dest,{recursive:true});
+  const dest=resolve(outDir,'translation-runtime');await mkdir(dest,{recursive:true});
   const require=createRequire(import.meta.url);
   const packageEntry=require.resolve('@xenova/transformers/package.json');
   const directory=resolve(packageEntry,'../dist');
@@ -59,15 +59,16 @@ function copyTranslationRuntimePlugin(){
   await writeFile(resolve(dest,'manifest.json'),JSON.stringify({files:files.map(f=>'/translation-runtime/'+f)}));
  }};
 }
-function offlineManifestPlugin(){
+function offlineManifestPlugin(outDir='dist',desktop=false){
  return {
   name:'hsa-offline-manifest',
   apply:'build',
   async closeBundle(){
-   const dist=resolve('dist');
+   const dist=resolve(outDir);
    await generateAppIcons(dist);
    // PDF fonts, CMaps and codecs are available even without internet.
    for(const name of ['cmaps','standard_fonts','wasm'])await cp(resolve('node_modules/pdfjs-dist',name),resolve(dist,'pdf-support',name),{recursive:true});
+   if(desktop)return;
    const files=await listFiles(dist);
    // Cache production shell/assets/icons and local fonts, not private data or maps.
    const entries=await Promise.all(files.filter(f=>!/\/sw\.js$|\.map$/.test(f.replaceAll('\\','/')))
@@ -88,16 +89,18 @@ function offlineManifestPlugin(){
   }
  };
 }
-export default defineConfig({
- plugins:[react(),tailwindcss(),copyLocalTtsRuntimePlugin(),copyTranslationRuntimePlugin(),offlineManifestPlugin()],
+export default defineConfig(({mode})=>{const desktop=mode==='desktop',outDir=desktop?'dist-desktop':'dist';return ({
+ plugins:[react(),tailwindcss(),copyLocalTtsRuntimePlugin(outDir),copyTranslationRuntimePlugin(outDir),offlineManifestPlugin(outDir,desktop)],
  worker:{format:'es'},
  // Source maps stay unavailable in production; bundle identifiers and styles
  // are minified. Do not pretend client JavaScript can be encrypted or hidden.
  esbuild:{drop:['debugger']},
  build:{
-  outDir:'dist',
+  outDir,
+  ...(desktop?{rollupOptions:{input:resolve('desktop.html')}}:{}),
   sourcemap:false,
   minify:'esbuild',
   cssMinify:'esbuild'
  }
-});
+});});
+

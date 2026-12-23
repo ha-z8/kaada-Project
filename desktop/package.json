@@ -1,0 +1,7 @@
+{
+ "name":"hsa-study-desktop","version":"1.0.0","private":true,"description":"HSA 4 Study — Local Desktop","author":"HSA 4 Study","main":"main.cjs",
+ "scripts":{"start":"electron .","pack:win":"electron-builder --win nsis portable --x64","migrate":"node migrate.cjs","test":"node --test db.test.cjs"},
+ "dependencies":{"bcryptjs":"3.0.2","pg":"8.16.3"},
+ "devDependencies":{"electron":"45.8.2","electron-builder":"26.0.12"},
+ "build":{"appId":"sa.hsa.study.desktop","productName":"HSA 4 Study","directories":{"output":"../release-desktop"},"files":["main.cjs","preload.cjs","db.cjs","package.json"],"extraResources":[{"from":"../dist-desktop","to":"dist-desktop","filter":["**/*"]}],"win":{"target":["nsis","portable"],"artifactName":"HSA-4-Study-${version}-${arch}.${ext}"},"nsis":{"oneClick":false,"allowToChangeInstallationDirectory":true,"artifactName":"HSA-4-Study-Setup-${version}.${ext}"},"portable":{"artifactName":"HSA-4-Study-Portable-${version}.${ext}"}}
+}

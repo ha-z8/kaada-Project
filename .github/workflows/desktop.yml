@@ -1,0 +1,41 @@
+name: Verify local desktop
+on:
+  push:
+    branches: [desktop-local-app]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - run: npm install --prefix desktop --no-audit --no-fund
+      - run: npm run desktop:test
+      - run: npm run desktop:build
+      - run: npm install --no-save --package-lock=false playwright
+      - run: node desktop/smoke.mjs
+      - run: npm --prefix desktop run pack:win
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HSA-4-Study-Windows
+          path: release-desktop/*.exe
+  neural:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - run: npm run build
+      - run: npm install --no-save --package-lock=false playwright
+      - run: npx playwright install --with-deps chromium
+      - run: HSA_VOICE_LANGUAGE=ar HSA_VOICE_ID=piper:hsa-emirati-female node scripts/voice-inference-smoke.mjs
+      - run: node scripts/local-translation-smoke.mjs

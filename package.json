@@ -7,7 +7,12 @@
     "dev": "vite --host 0.0.0.0",
     "build": "vite build && node scripts/check-offline-build.mjs && node scripts/check-production-security.mjs",
     "preview": "vite preview --host 0.0.0.0",
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test tests/*.test.mjs",
+    "desktop:build": "vite build --mode desktop",
+    "desktop:start": "npm run desktop:build && npm --prefix desktop start",
+    "desktop:test": "npm --prefix desktop test",
+    "desktop:pack:win": "npm run desktop:build && npm --prefix desktop run pack:win",
+    "desktop:migrate": "npm --prefix desktop run migrate"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.76.0",

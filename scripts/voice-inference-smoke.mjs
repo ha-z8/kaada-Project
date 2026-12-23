@@ -105,13 +105,13 @@ try{
   // Exercise the actual preparation flow, including model download, OPFS writes and synthesis.
   await page.getByRole('button',{name:'مركز الاتصال والمزامنة'}).click();
   await page.locator('.offline-voice-details summary').click();
-  await page.locator('.hsa-local-voice-card').filter({hasText:voice.label}).getByRole('button',{name:prepareLabel,exact:true}).click();
+  await page.locator('.hsa-local-voice-card').filter({has:page.getByText(voice.label,{exact:true})}).getByRole('button',{name:prepareLabel,exact:true}).click();
   await page.waitForFunction(id=>JSON.parse(localStorage.getItem('hsa-four-neural-voices-v1')||'{}')[id]===true,voice.id,{timeout:150000});
   const stored=await page.evaluate(async key=>{const root=await navigator.storage.getDirectory();const dir=await root.getDirectoryHandle('hsa-compat-voices-v1');const file=await (await dir.getFileHandle(key+'.onnx')).getFile();return file.size;},voice.modelKey);
   assert.equal(stored,model.bytes);console.log('PASS '+language+' independent voice prepared through actual UI and stored in OPFS');
-  await page.locator('.hsa-local-voice-card').filter({hasText:voice.label}).getByRole('button',{name:previewLabel,exact:true}).click();
+  await page.locator('.hsa-local-voice-card').filter({has:page.getByText(voice.label,{exact:true})}).getByRole('button',{name:previewLabel,exact:true}).click();
   await page.waitForFunction(()=>window.__localPlayback.some(p=>p.ended&&p.state==='running'&&p.duration>0&&p.rms>.0001),{},{timeout:150000});
-  await page.locator('.hsa-local-voice-card').filter({hasText:voice.label}).getByRole('button',{name:previewLabel,exact:true}).waitFor({timeout:30000});
+  await page.locator('.hsa-local-voice-card').filter({has:page.getByText(voice.label,{exact:true})}).getByRole('button',{name:previewLabel,exact:true}).waitFor({timeout:30000});
   console.log('PASS '+language+' local voice actual Web Audio playback from UI');
  }
  const online=await run(false);
@@ -127,9 +127,9 @@ try{
   await page.reload({waitUntil:'domcontentloaded',timeout:35000});
   await page.getByRole('button',{name:'مركز الاتصال والمزامنة'}).click({timeout:25000});
   await page.locator('.offline-voice-details summary').click();
-  await page.locator('.hsa-local-voice-card').filter({hasText:voice.label}).getByRole('button',{name:previewLabel,exact:true}).click();
+  await page.locator('.hsa-local-voice-card').filter({has:page.getByText(voice.label,{exact:true})}).getByRole('button',{name:previewLabel,exact:true}).click();
   await page.waitForFunction(()=>window.__localPlayback.some(p=>p.ended&&p.state==='running'&&p.duration>0&&p.rms>.0001),{},{timeout:150000});
-  await page.locator('.hsa-local-voice-card').filter({hasText:voice.label}).getByRole('button',{name:previewLabel,exact:true}).waitFor({timeout:30000});
+  await page.locator('.hsa-local-voice-card').filter({has:page.getByText(voice.label,{exact:true})}).getByRole('button',{name:previewLabel,exact:true}).waitFor({timeout:30000});
   console.log('PASS '+language+' local voice actual playback after offline reload');
  }
 }catch(error){
@@ -140,3 +140,4 @@ try{
  await browser?.close().catch(()=>{});
  server.kill('SIGTERM');
 }
+
