@@ -175,8 +175,8 @@ export async function cacheTtsRuntime(){
  })().catch(e=>{cachedRuntimePromise=null;throw e});
  return cachedRuntimePromise;
 }
-async function downloadWeights(pack,dir){
- const response=await fetch(pack.modelUrl,{cache:'no-store'});
+async function downloadWeightsOnce(pack,dir,url){
+ const response=await fetch(url,{cache:'no-store'});
  if(!response.ok||!response.body)throw Error('تعذّر تنزيل نموذج '+pack.label+' ('+response.status+').');
  const file=await dir.getFileHandle(pack.modelKey+'.onnx',{create:true});
  const output=await file.createWritable();
@@ -194,15 +194,24 @@ async function downloadWeights(pack,dir){
   }
   await output.close();
   if(loaded<MIN_MODEL_SIZE)throw Error('النموذج الصوتي الذي وصل غير مكتمل.');
+  if(pack.sha256){const stored=await file.getFile();const bytes=await crypto.subtle.digest('SHA-256',await stored.arrayBuffer());const hash=Array.from(new Uint8Array(bytes),x=>x.toString(16).padStart(2,'0')).join('');if(hash!==pack.sha256)throw Error('لم يتطابق النموذج مع بصمته الأصلية.');}
  }catch(error){
   await output.abort().catch(()=>{});
   await dir.removeEntry(pack.modelKey+'.onnx').catch(()=>{});
   throw error;
  }
 }
+async function downloadWeights(pack,dir){
+ const urls=[pack.modelUrl,pack.modelUrl+'?download=true',...(pack.modelFallbackUrls||[])];
+ let last;
+ for(const url of urls){if(offline())throw Error('انقطع الاتصال أثناء تنزيل الصوت. أعد المحاولة عند الاتصال.');try{return await downloadWeightsOnce(pack,dir,url);}catch(e){if(e?.name==='QuotaExceededError'||/quota exceeded/i.test(String(e?.message)))throw Error('مساحة تخزين الموقع غير كافية لتنزيل الصوت. حرر مساحة من الجهاز أو المتصفح ثم أعد المحاولة.');last=e;}}
+ throw Error('تعذّر تنزيل نموذج '+pack.label+' من مصدره بعد عدة محاولات. '+String(last?.message||''));
+}
 async function downloadModel(pack){
  if(await readInstalledModel(pack))return true;
  if(offline())throw Error('الصوت '+pack.label+' يحتاج تنزيلًا أوليًا أثناء الاتصال.');
+ const estimate=await navigator.storage?.estimate?.().catch(()=>null);
+ if(estimate?.quota&&estimate.quota-(estimate.usage||0)<70*1024*1024)throw Error('مساحة تخزين الموقع لا تكفي لهذا الصوت. يلزم تحرير مساحة قبل التنزيل.');
  await cacheTtsRuntime();
  const dir=await modelDirectory();
  const response=await fetch(pack.configUrl,{cache:'no-store'});
@@ -240,8 +249,9 @@ export async function installOfflineVoice(id){
   await downloadModel(pack);
   emit(pack,'ready');return true;
  })().catch(error=>{
-  emit(pack,'error',0,0,String(error?.message||error));
-  throw error;
+  const friendly=error?.name==='QuotaExceededError'||/quota exceeded/i.test(String(error?.message))?Error('مساحة تخزين الموقع غير كافية. حرر مساحة وحاول مرة أخرى.'):error;
+  emit(pack,'error',0,0,String(friendly?.message||friendly));
+  throw friendly;
  }).finally(()=>downloading.delete(pack.modelKey));
  downloading.set(pack.modelKey,work);
  return work;

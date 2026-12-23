@@ -70,9 +70,8 @@ try{
   const configResponse=await fetch(pack.configUrl);
   if(!configResponse.ok)throw Error('Config request '+configResponse.status);
   const config=await configResponse.json();
-  const response=await fetch(pack.modelUrl);
-  if(!response.ok)throw Error('Model request '+response.status);
-  window.__voiceModel=await response.blob();
+  let response;let last;for(const url of [pack.modelUrl,pack.modelUrl+'?download=true',...(pack.modelFallbackUrls||[])]){try{response=await fetch(url);if(!response.ok)throw Error('Model request '+response.status);window.__voiceModel=await response.blob();break;}catch(e){last=e;}}
+  if(!window.__voiceModel)throw last||Error('Model unavailable');
   window.__voiceConfig=config;
   return {bytes:window.__voiceModel.size,phonemeType:config.phoneme_type};
  },voice);

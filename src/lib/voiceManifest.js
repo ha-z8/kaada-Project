@@ -17,12 +17,12 @@ export const OFFLINE_VOICE_PACKS=Object.freeze([
      source:'https://huggingface.co/rhasspy/piper-voices'}),recommended:true},
  {...custom('hsa-emirati-female','vadimbelsky/arabic-emirati-female-piper','arabic-emirati-female-model',
     {lang:'ar',gender:'female',label:'ريم',accent:'عربي إماراتي',license:'MIT',
-     source:'https://huggingface.co/vadimbelsky/arabic-emirati-female-piper'}),recommended:true},
+     source:'https://huggingface.co/vadimbelsky/arabic-emirati-female-piper',sha256:'1578a9b27d01a0626227225b148179628b770607dd61bdbbc41865bd399106b1'}),recommended:true},
  {...official('en_US-joe-medium','en/en_US/joe/medium',
     {lang:'en',gender:'male',label:'James',accent:'American English',license:'CC0',
      source:'https://huggingface.co/rhasspy/piper-voices'}),recommended:true},
  {...official('en_GB-alba-medium','en/en_GB/alba/medium',
-    {lang:'en',gender:'female',label:'Olivia',accent:'British English',license:'CC BY 4.0',
+    {lang:'en',gender:'female',label:'Olivia',accent:'British English',license:'CC BY 4.0',sha256:'401369c4a81d09fdd86c32c5c864440811dbdcc66466cde2d64f7133a66ad03b',modelFallbackUrls:['https://huggingface.co/diffusionstudio/piper-voices/resolve/main/en/en_GB/alba/medium/en_GB-alba-medium.onnx'],
      source:'https://huggingface.co/rhasspy/piper-voices'}),recommended:true},
 ].map(pack=>Object.freeze(pack)));
 
