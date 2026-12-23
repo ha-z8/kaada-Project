@@ -1,10 +1,12 @@
 import { _electron as electron } from 'playwright';
+import {createRequire} from 'node:module';
+const require=createRequire(import.meta.url);
 import {mkdtemp,rm,readFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {resolve,join} from 'node:path';
 import assert from 'node:assert/strict';
 const dir=await mkdtemp(join(tmpdir(),'hsa-desktop-smoke-'));
-const executablePath=resolve('desktop/node_modules/electron/dist',process.platform==='win32'?'electron.exe':'electron');
+const executablePath=require('electron');
 let app;
 try{
  app=await electron.launch({executablePath,args:[resolve('desktop'),...(process.platform==='linux'?['--no-sandbox','--disable-gpu']:[])],env:{...process.env,HSA_DATA_DIR:dir,HSA_TEST_LOG:join(dir,'startup.log'),ELECTRON_ENABLE_LOGGING:'1'},timeout:60000});

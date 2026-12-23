@@ -9,6 +9,7 @@
    ```powershell
    npm install
    npm install --prefix desktop
+   npm --prefix desktop run prepare:electron
    npm run desktop:test
    npm run desktop:start
    ```

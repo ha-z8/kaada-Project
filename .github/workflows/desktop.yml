@@ -16,6 +16,7 @@ jobs:
           node-version: '24'
       - run: npm install --no-audit --no-fund
       - run: npm install --prefix desktop --no-audit --no-fund
+      - run: node desktop/node_modules/electron/install.js
       - run: npm run desktop:test
       - run: npm run desktop:build
         id: desktop_build
@@ -64,6 +65,7 @@ jobs:
           node-version: '24'
       - run: npm install --no-audit --no-fund
       - run: npm install --prefix desktop --no-audit --no-fund
+      - run: node desktop/node_modules/electron/install.js
       - run: npm run desktop:build
       - run: npm install --no-save --package-lock=false playwright
       - run: npx playwright install --with-deps chromium
