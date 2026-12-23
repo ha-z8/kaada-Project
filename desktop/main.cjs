@@ -8,6 +8,7 @@ trace('main module start: '+process.versions.electron);
 const data=path.resolve(process.env.HSA_DATA_DIR||path.join(process.env.PORTABLE_EXECUTABLE_DIR||process.env.LOCALAPPDATA||app.getPath('home'),'HSA Study Data'));
 fs.mkdirSync(data,{recursive:true});fs.mkdirSync(path.join(data,'profile'),{recursive:true});
 app.setPath('userData',path.join(data,'profile'));app.setPath('sessionData',path.join(data,'profile'));
+app.commandLine.appendSwitch('disable-background-networking');app.commandLine.appendSwitch('disable-component-update');app.commandLine.appendSwitch('disable-sync');
 const origin='http://127.0.0.1:47831';
 const root=app.isPackaged?path.join(process.resourcesPath,'dist-desktop'):path.resolve(__dirname,'../dist-desktop');
 let db,server,win,account=null,network=false,attempts=[];
@@ -40,7 +41,7 @@ async function launch(){
    return {ok:true,value};
   }catch(error){return {ok:false,error:String(error.message||error).replace(/UNIQUE constraint failed[^\n]*/,'اسم المستخدم أو الاسم موجود مسبقًا.')};}
  });
- win=new BrowserWindow({width:1440,height:940,minWidth:820,minHeight:620,show:false,title:'HSA 4 Study',autoHideMenuBar:true,webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true,webSecurity:true,autoplayPolicy:"no-user-gesture-required",spellcheck:false}});
+ win=new BrowserWindow({width:1440,height:940,minWidth:820,minHeight:620,show:false,title:'HSA 4 Study',icon:path.join(root,'hsa-icon-512.png'),autoHideMenuBar:true,webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true,webSecurity:true,autoplayPolicy:"no-user-gesture-required",spellcheck:false}});
  win.webContents.setWindowOpenHandler(()=>({action:'deny'}));
  win.webContents.on('will-navigate',(e,url)=>{if(url!==origin+'/desktop.html')e.preventDefault();});
  win.webContents.on('will-attach-webview',e=>e.preventDefault());

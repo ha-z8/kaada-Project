@@ -46,7 +46,8 @@
         "nsis",
         "portable"
       ],
-      "artifactName": "HSA-4-Study-${version}-${arch}.${ext}"
+      "artifactName": "HSA-4-Study-${version}-${arch}.${ext}",
+      "icon": "../dist-desktop/hsa-icon-512.png"
     },
     "nsis": {
       "oneClick": false,
