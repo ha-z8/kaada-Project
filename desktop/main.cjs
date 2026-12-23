@@ -3,7 +3,7 @@ const {createStore}=require('./db.cjs');
 const fs=require('node:fs');
 const path=require('node:path');
 const http=require('node:http');
-const data=path.resolve(process.env.HSA_DATA_DIR||path.join(process.env.PORTABLE_EXECUTABLE_DIR||app.getPath('documents'),'HSA Study Data'));
+const data=path.resolve(process.env.HSA_DATA_DIR||path.join(process.env.PORTABLE_EXECUTABLE_DIR||process.env.LOCALAPPDATA||app.getPath('home'),'HSA Study Data'));
 fs.mkdirSync(data,{recursive:true});fs.mkdirSync(path.join(data,'profile'),{recursive:true});
 app.setPath('userData',path.join(data,'profile'));app.setPath('sessionData',path.join(data,'profile'));
 const origin='http://127.0.0.1:47831';

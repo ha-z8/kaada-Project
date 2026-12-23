@@ -37,9 +37,11 @@ function Read-Secret([string]$Prompt) {
 $env:HSA_SUPABASE_DB_URL = Read-Secret "Session pooler connection string"
 $env:HSA_SUPABASE_SERVICE_ROLE_KEY = Read-Secret "Supabase service role key"
 $env:HSA_SUPABASE_URL = "https://oaihjgmmoxvunuxtucin.supabase.co"
-$env:HSA_DATA_DIR = Join-Path ([Environment]::GetFolderPath("MyDocuments")) "HSA Study Data"
+$env:HSA_DATA_DIR = Join-Path $env:LOCALAPPDATA "HSA Study Data"
 npm run desktop:migrate
+$migrationExit = $LASTEXITCODE
 Remove-Item Env:HSA_SUPABASE_DB_URL, Env:HSA_SUPABASE_SERVICE_ROLE_KEY, Env:HSA_SUPABASE_URL
+if ($migrationExit -ne 0) { throw "لم يكتمل النقل، راجع الخطأ قبل فتح التطبيق." }
 npm run desktop:start
 ```
 
@@ -47,7 +49,7 @@ npm run desktop:start
 
 ## نقل البرنامج والبيانات بين جهازين
 
-النسخة المثبتة تستخدم Documents\HSA Study Data والنسخة المحمولة تستخدم HSA Study Data بجانب EXE. يمكن تحديد المسار باستخدام HSA_DATA_DIR قبل التشغيل. أغلق البرنامج تمامًا، انسخ المجلد **بالكامل** (study.sqlite + profile وملفات النموذج المحلية)، والصقه في المسار المقابل على الجهاز الآخر قبل فتح التطبيق. لا تُنسخ قاعدة حية ولا تُرفع المجلدات إلى GitHub. النسخة تتضمن المناهج والحسابات والتقييمات والإعدادات والتجزئات والوسائط؛ تعامل معها كملف حساس، واستخدم وسيطًا مشفرًا عند النقل. النسخ مستقلة ولا تتزامن تلقائيًا. عند تحديث EXE لا تحذف مجلد البيانات.
+النسخة المثبتة تستخدم %LOCALAPPDATA%\HSA Study Data والنسخة المحمولة تستخدم HSA Study Data بجانب EXE. يمكن تحديد المسار باستخدام HSA_DATA_DIR قبل التشغيل. أغلق البرنامج تمامًا، انسخ المجلد **بالكامل** (study.sqlite + profile وملفات النموذج المحلية)، والصقه في المسار المقابل على الجهاز الآخر قبل فتح التطبيق. لا تُنسخ قاعدة حية ولا تُرفع المجلدات إلى GitHub. النسخة تتضمن المناهج والحسابات والتقييمات والإعدادات والتجزئات والوسائط؛ تعامل معها كملف حساس، واستخدم وسيطًا مشفرًا عند النقل. النسخ مستقلة ولا تتزامن تلقائيًا. عند تحديث EXE لا تحذف مجلد البيانات.
 
 ## الدقة والحدود
 
