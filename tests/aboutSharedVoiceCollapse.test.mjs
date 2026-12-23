@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 const source=path=>readFile(new URL('../'+path,import.meta.url),'utf8');
 
-test('About narration uses the shared Arabic voice and compatible fallback',async()=>{
+test('About narration uses the shared Arabic neural voice',async()=>{
  const app=await source('src/App.jsx');
  const about=await source('src/components/AboutPage.jsx');
  const narrator=await source('src/components/AboutNarration.jsx');
@@ -16,7 +16,7 @@ test('About narration uses the shared Arabic voice and compatible fallback',asyn
  assert.match(about,/voiceGroups=\{narrationVoices\}/);
  assert.match(about,/onVoiceChange=\{onNarrationVoiceChange\}/);
  assert.match(narrator,/voiceNameRef\.current=voiceName/);
- assert.match(narrator,/\{ar:voiceNameRef\.current\|\|'compat:ar'\}/);
+ assert.match(narrator,/\{ar:voiceNameRef\.current\|\|'piper:ar_JO-kareem-medium'\}/);
  assert.match(narrator,/volumeRef\.current/);
  assert.match(narrator,/speakAdaptiveParts as speakParts/);
  assert.match(narrator,/VoiceCompatibilitySetup/);

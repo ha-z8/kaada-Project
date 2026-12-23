@@ -26,7 +26,7 @@ test('independent voice runtime is optional and loaded only by an explicit actio
  assert.match(voice,/await import\('\.\/offlineVoice\.js'\)/);
  assert.doesNotMatch(voice,/from '\.\/offlineVoice\.js'/);
  const setup=await source('src/components/VoiceCompatibilitySetup.jsx');
- assert.match(setup,/تأكيد التنزيل/);
+ assert.match(setup,/تجهيز جميع الأصوات/);
  assert.doesNotMatch(app,/from '\.\/lib\/offlineVoice\.js'/);
  assert.match(voice,/new SpeechSynthesisUtterance\(prepared\.text\)/);
  assert.match(voice,/voiceTextWithOffsets\(text\)/);

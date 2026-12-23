@@ -16,7 +16,8 @@ import {
 import { configured, supabase } from './lib/supabase.js';
 import { extractText, splitIntoSections, detectChapters, extractPdfStudy, supportedImportType } from './lib/import.js';
 import { speechParts, speakAdaptiveParts as speakParts, compatibleVoiceGroups, readPreparedVoiceFlags, PREPARED_VOICE_EVENT, VOICE_FALLBACK_EVENT, stopSpeech, pauseSpeech, resumeSpeech, sourceLanguage, getAvailableVoices, retryOnlineVoices, voiceTestText, unlockSpeechAudio, ONLINE_VOICE_UNAVAILABLE_EVENT } from './lib/speech.js';
-import {cleanupRetiredVoiceDownloads} from './lib/retiredVoiceCleanup.js';
+import LocalStudyPage from './components/LocalStudyPage.jsx';
+import {HardDrive as HardDriveIcon} from 'lucide-react';
 import * as api from './lib/api.js';
 import { lockVoiceCatalog, FIXED_VOICE_CATALOG_KEY } from './lib/systemVoices.js';
 import { lessonPlaybackPlan } from './lib/lessonPlayback.js';
@@ -174,11 +175,11 @@ export default function App() {
   // and genuine browser voices are accepted by the current catalogue.
   const [selectedArVoice,setSelectedArVoice] = useState(()=>{
     const saved=localStorage.getItem('kaada-device-ar')||'';
-    return /^piper:|saba|sabah|سبا|صبا/i.test(saved)?'':saved;
+    return saved;
   });
   const [selectedEnVoice,setSelectedEnVoice] = useState(()=>{
     const saved=localStorage.getItem('kaada-device-en')||'';
-    return /^piper:/i.test(saved)?'':saved;
+    return saved;
   });
   const [sectionIndex,setSectionIndex] = useState(0);
   const [dialog,setDialog] = useState('');
@@ -237,11 +238,7 @@ export default function App() {
       window.removeEventListener('online',update);
     };
   },[]);
-  useEffect(()=>{
-    // Delete ONLY old HSA Piper voice downloads; preserve all lessons and
-    // other offline PWA data without requiring any UI interaction.
-    void cleanupRetiredVoiceDownloads();
-  },[]);
+
   useEffect(()=>{
     document.documentElement.dataset.theme=theme;
     localStorage.setItem('kaada-study-theme',theme);
@@ -527,8 +524,8 @@ export default function App() {
   // Browser/provider voice identities are device-specific. We display the genuine
   // remote voice name instead of inventing fixed Saudi aliases or 12 available voices.
   const lockedVoices=useMemo(()=>lockVoiceCatalog(installedVoices,voiceAssignments),[installedVoices,voiceAssignments]);
-  const arVoiceGroups=compatibleVoiceGroups(lockedVoices.groups.ar,'ar',preparedVoices);
-  const enVoiceGroups=compatibleVoiceGroups(lockedVoices.groups.en,'en',preparedVoices);
+  const arVoiceGroups=compatibleVoiceGroups(null,'ar',preparedVoices);
+  const enVoiceGroups=compatibleVoiceGroups(null,'en',preparedVoices);
   useEffect(()=>{const handler=e=>notifyUser(e.detail?.method==='independent'?'يُستخدم الصوت المستقل.':'تم استخدام صوت متوافق مع جهازك.','info');window.addEventListener(VOICE_FALLBACK_EVENT,handler);return()=>window.removeEventListener(VOICE_FALLBACK_EVENT,handler)},[]);
   useEffect(()=>{
     if(JSON.stringify(lockedVoices.assignments)!==JSON.stringify(voiceAssignments)){
@@ -543,8 +540,8 @@ export default function App() {
   const enChoices=listedVoices(enVoiceGroups);
   // The six curated slots remain genuine browser voices. Compatibility
   // choices are separate; no unavailable named speaker is impersonated.
-  const effectiveArVoice=arChoices.find(v=>v.id===selectedArVoice)?.id||arChoices[0]?.id||'compat:ar';
-  const effectiveEnVoice=enChoices.find(v=>v.id===selectedEnVoice)?.id||enChoices[0]?.id||'compat:en';
+  const effectiveArVoice=arChoices.find(v=>v.id===selectedArVoice)?.id||arChoices.find(v=>v.gender==='male')?.id||'';
+  const effectiveEnVoice=enChoices.find(v=>v.id===selectedEnVoice)?.id||enChoices.find(v=>v.gender==='male')?.id||'';
   useEffect(()=>{
     // Keep the selected genuine voice when available; otherwise use the
     // compatibility choice or another real catalogue entry.
@@ -596,7 +593,7 @@ export default function App() {
         ()=>{if(runId===playbackRunRef.current)runSection(at+1)},
         msg=>{if(runId!==playbackRunRef.current)return;setPlaying(false);setPaused(false);setSpeakingLanguage('');recordIncident('audio','operation');setError(msg)},
         names,
-        chunk=>{if(runId===playbackRunRef.current)setSpeakingLanguage(chunk.lang.startsWith('ar')?'ar':'en')},listeningVolume
+        chunk=>{if(runId===playbackRunRef.current)setSpeakingLanguage(chunk.lang.startsWith('ar')?'ar':'en')},listeningVolume,undefined,{cacheScope:isStaff?undefined:'public-lesson:'+lessonId}
       );
     };
     runSection(0);
@@ -1025,6 +1022,7 @@ export default function App() {
         <button className="icon-btn mobile-only" onClick={()=>setDrawer(false)} aria-label="إغلاق القائمة"><X size={20}/></button>
       </div>
       <div className="side-scroll">
+        <button type="button" className={'side-nav device-study-nav '+(screen==='local-study'?'selected':'')} onClick={()=>{stop();setScreen('local-study');setDrawer(false)}}><HardDriveIcon size={19}/><span>مكتبتي المحلية</span></button>
         <SidebarNav
           menu={siteSettings.sidebarMenu}
           isAdmin={isAdmin} isStaff={isStaff} publicPages={publicPages} feedbackVisible={feedbackVisible} activeLesson={activeLesson}
@@ -1048,7 +1046,7 @@ export default function App() {
     {drawer&&<button className="mobile-shade" onClick={()=>setDrawer(false)} aria-label="إغلاق القائمة"/>}
     <div className="main-area">
       <header className="topbar">
-        <div className="topbar-left"><button className="icon-btn mobile-only" onClick={()=>setDrawer(true)} aria-label="فتح القائمة"><Menu size={22}/></button><span className="topbar-crumb">المكتبة الدراسية</span><ChevronLeft size={15} className="crumb-arrow"/><strong>{screen==='reader'?activeLesson?.title||sidebarLabel(siteSettings.sidebarMenu,'reader'):['about','site-settings','accounts','my-account','incidents','feedback','feedback-admin'].includes(screen)?sidebarLabel(siteSettings.sidebarMenu,screen):parentTitle(library,subjectId)}</strong></div>
+        <div className="topbar-left"><button className="icon-btn mobile-only" onClick={()=>setDrawer(true)} aria-label="فتح القائمة"><Menu size={22}/></button><span className="topbar-crumb">المكتبة الدراسية</span><ChevronLeft size={15} className="crumb-arrow"/><strong>{screen==='local-study'?'مكتبتي المحلية':screen==='reader'?activeLesson?.title||sidebarLabel(siteSettings.sidebarMenu,'reader'):['about','site-settings','accounts','my-account','incidents','feedback','feedback-admin'].includes(screen)?sidebarLabel(siteSettings.sidebarMenu,screen):parentTitle(library,subjectId)}</strong></div>
         <div className="topbar-tools">
           <OfflineSyncCenter userId={isStaff?session?.id:null} library={library} onPrepareLibrary={refresh}
            onSynced={async()=>{
@@ -1075,6 +1073,7 @@ export default function App() {
       </header>
       <main className="page-content">
         <FeedbackSyncNotice/>
+        {screen==='local-study'&&<LocalStudyPage key={session?.id||'device'} library={library} isStaff={isStaff} voices={{ar:effectiveArVoice,en:effectiveEnVoice}} onVoiceChange={(lang,id)=>lang==='ar'?setSelectedArVoice(id):setSelectedEnVoice(id)} speed={speed} volume={listeningVolume}/>}
         {isAdmin&&screen==='incidents'&&<IncidentCenter/>}
         {isAdmin&&screen==='feedback-admin'&&<FeedbackAdmin key={session.id} userId={session.id} onFormChange={feedbackChanged}/>}
         {screen==='feedback'&&(feedbackVisible?<PublicFeedback key={feedbackForm.version} form={feedbackForm} onBack={()=>setScreen(siteSettings.homePage)} onRefresh={()=>loadPublicFeedbackForm().then(setFeedbackForm).catch(()=>{})}/>:<div className="feedback-card"><h2>التقييم غير متاح حاليًا</h2><button className="outline-btn" onClick={()=>setScreen(siteSettings.homePage)}>العودة إلى المكتبة</button></div>)}
@@ -1132,7 +1131,7 @@ export default function App() {
             {canReview&&<button className={documentMode==='review'?'is-active':''} onClick={()=>{stop();setDocumentMode('review')}}>التدقيق والاعتماد</button>}
           </div>
           {documentMode==='review'&&canReview?<AcademicReviewCenter key={activeLesson.id} sections={activeSections} onSave={async(id,patch)=>{const base=library.sections.find(s=>s.id===id);if(!base)throw Error('لم تعد الفقرة موجودة.');const changed=Object.fromEntries(Object.entries(patch).filter(([key,value])=>JSON.stringify(base[key]??null)!==JSON.stringify(value??null)));if(!Object.keys(changed).length)return {status:'applied'};let result;if(Object.hasOwn(changed,'english_reviewed_at')){if(navigator.onLine===false)throw Error('اعتماد النص الأصلي يتطلب اتصالًا بالإنترنت. يمكنك حفظ بقية التعديلات دون تغيير حالة الاعتماد.');await api.saveAcademicReview(id,changed);result={status:'applied'};}else result=await saveOrQueueEdit({userId:session?.id,entity:'sections',recordId:id,patch:changed,base,send:()=>api.saveAcademicReview(id,changed)});if(result.status==='queued')setLibrary(prev=>({...prev,sections:prev.sections.map(s=>s.id===id?{...s,...patch,offline_pending:true}:s)}));else await refresh();return result;}} onDelete={!demo?async id=>{if(!canReview)throw Error('لا تملك صلاحية حذف الفقرات.');await api.deleteAcademicSection(id);await refresh();}:undefined} onTranslate={isAdmin&&!demo?api.translateSection:undefined} onOriginal={()=>setDocumentMode('original')}/>:documentMode==='original'?<OriginalDocumentReader key={activeLesson.id+':'+(session?.id||'public')} lesson={activeLesson} sections={activeSections} userId={isStaff?session?.id:null} isAdmin={isAdmin&&!demo}
-            speed={speed} volume={listeningVolume} voices={{ar:effectiveArVoice,en:effectiveEnVoice}} voiceGroups={{ar:arVoiceGroups,en:enVoiceGroups}} onSpeedChange={setAudioSpeed} onVoiceChange={(lang,id)=>lang==='ar'?setSelectedArVoice(id):setSelectedEnVoice(id)} onVolumeChange={setListeningVolume} onRefreshVoices={()=>{retryOnlineVoices();setInstalledVoices(getAvailableVoices())}} onSections={()=>{stop();setPurpose('explain');setTrack(explainMode);setDocumentMode('sections')}} onExplain={id=>{const found=library.sections.find(s=>s.id===id);if(found)openLesson(found.lesson_id,id)}} onTranslateMissing={isAdmin&&!demo?()=>{setConsent(false);setBulkIncludeExplanations(false);setBulkReplaceTranslation(false);setDialog('generate-lesson')}:undefined}/>:<>
+            speed={speed} volume={listeningVolume} voices={{ar:effectiveArVoice,en:effectiveEnVoice}} voiceGroups={{ar:arVoiceGroups,en:enVoiceGroups}} onSpeedChange={setAudioSpeed} onVoiceChange={(lang,id)=>lang==='ar'?setSelectedArVoice(id):setSelectedEnVoice(id)} onVolumeChange={setListeningVolume} onRefreshVoices={()=>{void import('./lib/speech.js').then(m=>m.refreshPreparedVoices()).catch(()=>{})}} onSections={()=>{stop();setPurpose('explain');setTrack(explainMode);setDocumentMode('sections')}} onExplain={id=>{const found=library.sections.find(s=>s.id===id);if(found)openLesson(found.lesson_id,id)}} onTranslateMissing={isAdmin&&!demo?()=>{setConsent(false);setBulkIncludeExplanations(false);setBulkReplaceTranslation(false);setDialog('generate-lesson')}:undefined}/>:<>
           <ReaderAdvancedSearch library={library} activeLessonId={lessonId}
            onOpenResult={(targetLessonId,targetSectionId)=>{
             openLesson(targetLessonId,targetSectionId);
@@ -1192,7 +1191,7 @@ export default function App() {
                 continueListening={continueListening} onContinueChange={value=>{stop();setContinueListening(value)}}
                 speed={speed} onSpeedChange={setAudioSpeed}
                 arVoices={arVoiceGroups} enVoices={enVoiceGroups} localVoices={installedVoices}
-                onRefreshVoices={()=>{retryOnlineVoices();setInstalledVoices(getAvailableVoices())}}
+                onRefreshVoices={()=>{void import('./lib/speech.js').then(m=>m.refreshPreparedVoices()).catch(()=>{})}}
                 selectedArVoice={effectiveArVoice} selectedEnVoice={effectiveEnVoice}
                 onArabicVoiceChange={v=>{stop();setSelectedArVoice(v)}}
                 onEnglishVoiceChange={v=>{stop();setSelectedEnVoice(v)}}

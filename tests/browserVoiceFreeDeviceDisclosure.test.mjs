@@ -36,16 +36,16 @@ test('actual free browser-provided speakers vary by browser; never synthesize fa
  assert.equal(catalogB.groups.ar.female.filter(Boolean).length,2);
 });
 
-test('UI makes free no-key device variability and missing speakers clear; narration mirrors it',async()=>{
+test('UI makes local model preparation and missing downloads clear; narration mirrors it',async()=>{
  const ui=await text('src/components/StudyAudioPanel.jsx');
  const about=await text('src/components/AboutNarration.jsx');
  const app=await text('src/App.jsx');
- assert.match(ui,/تختلف الأصوات المتاحة باختلاف الجهاز والمتصفح/);
- assert.match(ui,/بعض الأصوات غير متاحة على جهازك/);
- assert.match(ui,/تحديث قائمة الأصوات المتصلة/);
- assert.match(about,/تختلف الأصوات المتاحة باختلاف الجهاز والمتصفح/);
+ assert.match(ui,/أربعة أصوات عصبية ثابتة/);
+ assert.match(ui,/يحتاج تنزيلًا/);
+ assert.match(ui,/تحديث حالة الأصوات/);
+ assert.match(about,/صوت محلي جاهز/);
  assert.doesNotMatch(ui,/بلا مفاتيح أو اشتراكات|مزود الصوت|خادم الموقع/);
- assert.match(app,/lockVoiceCatalog\(installedVoices,voiceAssignments\)/);
+ assert.match(app,/compatibleVoiceGroups\(null,'ar',preparedVoices\)/);
  assert.doesNotMatch(app,/cloudVoiceGroups|cloudTtsStatus|GOOGLE_CLOUD_TTS_API_KEY/);
  assert.doesNotMatch(ui,/FixedCloudVoices|cloudEnabled|cloudStatus/);
 });
