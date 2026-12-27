@@ -20,3 +20,4 @@ jobs:
           npx vite preview --host 127.0.0.1 --port 4173 > /tmp/hsa-preview.log 2>&1 &
           for i in {1..30}; do curl -fsS http://127.0.0.1:4173/ && break; sleep 1; done
           node tests/browser-local-smoke.mjs
+          node tests/browser-pdf-smoke.mjs
