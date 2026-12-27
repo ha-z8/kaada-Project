@@ -1,24 +1,30 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
-import {ArrowLeft,ArrowRight,BookOpen,Check,ClipboardList,Clock,Languages,Map as MapIcon,RotateCcw,Shuffle,Star,Target,X} from 'lucide-react';
+import {ArrowLeft,ArrowRight,BookOpen,Check,ClipboardList,Clock,Download,Languages,Map as MapIcon,RotateCcw,Shuffle,Square,Star,Target,Volume2,X} from 'lucide-react';
 import {startQuiz,gradeQuiz,updateMistakes,updateStats,breakdown} from '../lib/quizEngine.js';
-import {analyseMarks,analyseChapter,pickExam,docsOf,isArabic} from '../lib/smartQuiz.js';
-import {CHAPTER_QUIZZES,QUIZ_TOPICS} from '../data/chapterQuizzes.js';
+import {analyseMarks,analyseChapter,pickExam,docsOf,isArabic,translateQuestion,LEADS} from '../lib/smartQuiz.js';
+import {QUIZ_TOPICS} from '../data/chapterQuizzes.js';
+import {translateDocumentSelection} from '../lib/selectionTranslation.js';
+import {localTranslationReady,prepareLocalTranslation,releaseLocalTranslator} from '../lib/localTranslation.js';
+import {readOfflineSnapshot,saveOfflineSnapshot} from '../lib/offlineStore.js';
+import {speakAdaptiveParts,stopSpeech,unlockSpeechAudio} from '../lib/speech.js';
 import {countAr} from '../lib/countAr.js';
 const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key)||'null')??fallback;}catch{return fallback;}};
 const clock=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
 // The exam itself is English by default; learners can switch it to Arabic.
 const T={
- en:{dir:'ltr',exam:'Exam',question:'Question',save:'Save',saved:'Saved',next:'Next',prev:'Previous',finish:'Finish',map:'Question map',total:'Total',current:'Current question',answered:'Answered',open:'Not answered',swap:'العربية',time:'Time left',leave:'Leave the exam? Your answers will not be saved.',unfinished:n=>n+(n===1?' question is':' questions are')+' not answered. Finish the exam?',result:'Your result',score:(a,b)=>a+' of '+b+' correct',byCategory:'Performance by category',byTopic:'Performance by topic',again:'New exam, same settings',wrong:'Retry my mistakes',setup:'Change settings',yours:'Your answer',none:'Not answered',right:'Correct answer',source:'Evidence from the text',page:'page',ok:'Correct',bad:'Incorrect',review:'Review',levels:['Recall','Understanding','Application']},
- ar:{dir:'rtl',exam:'الاختبار',question:'السؤال',save:'حفظ',saved:'محفوظ',next:'التالي',prev:'السابق',finish:'إنهاء',map:'خريطة الأسئلة',total:'الإجمالي',current:'السؤال الحالي',answered:'تمت الإجابة',open:'لم تتم الإجابة',swap:'English',time:'الوقت المتبقي',leave:'الخروج من الاختبار؟ لن تُحفظ إجاباتك.',unfinished:n=>'بقي '+countAr(n,'سؤال واحد','سؤالان','أسئلة','سؤالًا')+' دون إجابة. إنهاء الاختبار؟',result:'نتيجتك',score:(a,b)=>a+' صحيحة من '+b,byCategory:'الأداء حسب التصنيف',byTopic:'الأداء حسب الموضوع',again:'اختبار جديد بنفس الإعدادات',wrong:'إعادة أخطائي',setup:'تغيير الإعدادات',yours:'إجابتك',none:'لم تتم الإجابة',right:'الإجابة الصحيحة',source:'الدليل من النص',page:'صفحة',ok:'صحيح',bad:'غير صحيح',review:'المراجعة',levels:['تذكّر','فهم','تطبيق']},
+ en:{dir:'ltr',exam:'Exam',question:'Question',save:'Save',saved:'Saved',next:'Next',prev:'Previous',finish:'Finish',map:'Question map',total:'Total',current:'Current question',answered:'Answered',open:'Not answered',swap:'العربية',time:'Time left',leave:'Leave the exam? Your answers will not be saved.',unfinished:n=>n+(n===1?' question is':' questions are')+' not answered. Finish the exam?',result:'Your result',score:(a,b)=>a+' of '+b+' correct',byCategory:'Performance by category',byTopic:'Performance by topic',again:'New exam, same settings',wrong:'Retry my mistakes',setup:'Change settings',yours:'Your answer',none:'Not answered',right:'Correct answer',source:'Evidence from the text',page:'page',ok:'Correct',bad:'Incorrect',review:'Review',listen:'Listen',stop:'Stop',blank:'blank',levels:['Recall','Understanding','Application']},
+ ar:{dir:'rtl',exam:'الاختبار',question:'السؤال',save:'حفظ',saved:'محفوظ',next:'التالي',prev:'السابق',finish:'إنهاء',map:'خريطة الأسئلة',total:'الإجمالي',current:'السؤال الحالي',answered:'تمت الإجابة',open:'لم تتم الإجابة',swap:'English',time:'الوقت المتبقي',leave:'الخروج من الاختبار؟ لن تُحفظ إجاباتك.',unfinished:n=>'بقي '+countAr(n,'سؤال واحد','سؤالان','أسئلة','سؤالًا')+' دون إجابة. إنهاء الاختبار؟',result:'نتيجتك',score:(a,b)=>a+' صحيحة من '+b,byCategory:'الأداء حسب التصنيف',byTopic:'الأداء حسب الموضوع',again:'اختبار جديد بنفس الإعدادات',wrong:'إعادة أخطائي',setup:'تغيير الإعدادات',yours:'إجابتك',none:'لم تتم الإجابة',right:'الإجابة الصحيحة',source:'الدليل من النص',page:'صفحة',ok:'صحيح',bad:'غير صحيح',review:'المراجعة',listen:'استماع',stop:'إيقاف',blank:'فراغ',levels:['تذكّر','فهم','تطبيق']},
 };
 const EN_CATEGORIES={normal:'Normal',important:'Important',review:'To review',difficult:'Difficult',unclear:'Not understood',definition:'Term'};
-export default function QuizStudio({lesson,sections=[],marks=[],allMarks=marks,categories,scope,category='all',checked=[],start='marks',onClose}){
+export default function QuizStudio({lesson,sections=[],marks=[],allMarks=marks,categories,scope,category='all',checked=[],start='marks',voices={},speed=1,volume=1,onClose}){
  const base='hsa-quiz:'+scope+':';
  const [mode,setMode]=useState(start),[across,setAcross]=useState(false),[onlyChecked,setOnlyChecked]=useState(false),[chosen,setChosen]=useState(()=>category==='all'?null:[category]);
  const [count,setCount]=useState(10),[level,setLevel]=useState('mixed'),[perQuestion,setPerQuestion]=useState(0),[lang,setLang]=useState('en');
  const [screen,setScreen]=useState('setup'),[questions,setQuestions]=useState([]),[answers,setAnswers]=useState({}),[index,setIndex]=useState(0),[deadline,setDeadline]=useState(0),[remaining,setRemaining]=useState(null),[result,setResult]=useState(null),[error,setError]=useState('');
  const [mistakes,setMistakes]=useState(()=>read(base+'mistakes',[])),[bookmarks,setBookmarks]=useState(()=>read(base+'bookmarks',[])),[history,setHistory]=useState(()=>read(base+'history',[])),[stats,setStats]=useState(()=>read(base+'stats',{}));
+ // Generated questions get their Arabic wording on the device, one at a time.
+ const [arabic,setArabic]=useState({}),[partial,setPartial]=useState(null),[translator,setTranslator]=useState('idle'),[speaking,setSpeaking]=useState(false),speech=useRef(null),working=useRef(false);
  const panel=useRef(null);
  const t=T[lang],q=questions[index],docs=useMemo(()=>docsOf(sections),[sections]);
  // PDF highlights and text-view highlights of the same curriculum are combined.
@@ -46,15 +52,35 @@ export default function QuizStudio({lesson,sections=[],marks=[],allMarks=marks,c
   if(e.key.length===1&&pick>=0&&q.options[pick]){e.preventDefault();e.stopPropagation();choose(q.options[pick]);}
   else if(step){e.preventDefault();e.stopPropagation();setIndex(i=>Math.min(questions.length-1,Math.max(0,i+step)));}};
   window.addEventListener('keydown',onKey,true);return()=>window.removeEventListener('keydown',onKey,true);});
- const shown=(row,option)=>lang==='ar'&&row.ar?.options[option]||option,stem=row=>lang==='ar'&&row.ar?.question||row.question;
+ const arOf=row=>row.ar||arabic[row.id]||(partial?.id===row.id?partial:null),shown=(row,option)=>lang==='ar'&&arOf(row)?.options[option]||option,stem=row=>lang==='ar'&&arOf(row)?.question||row.question;
+ useEffect(()=>{if(lang!=='ar'||translator==='setup'||translator==='loading')return;
+  const row=[q,...questions].find(r=>r&&!r.ar&&r.lead&&arabic[r.id]===undefined);if(!row)return;
+  if(working.current)return;working.current=true;(async()=>{let value=null,missing=false;
+   // With the downloaded model ready, skip the browser's own translator: it can stall for 25 seconds.
+   const translator=await localTranslationReady()?null:globalThis.Translator;
+   try{value=await translateQuestion(row,async source=>(await translateDocumentSelection({source,native:'en'},{localOnly:true,translator,readSaved:text=>readOfflineSnapshot('quiz-translation:'+text),writeSaved:(text,result)=>saveOfflineSnapshot('quiz-translation:'+text,result)})).translation,
+    step=>{if(step.question!==LEADS[row.lead][1]+'\n'+row.body)setPartial({id:row.id,...step});});}
+   catch{missing=!await localTranslationReady();}
+   working.current=false;if(missing)setTranslator('setup');else setArabic(old=>({...old,[row.id]:value}));})();
+ },[lang,q?.id,questions,arabic,translator]); // eslint-disable-line react-hooks/exhaustive-deps
+ useEffect(()=>()=>{speech.current?.();releaseLocalTranslator();},[]);
+ const hush=()=>{if(!speech.current)return;speech.current();speech.current=null;stopSpeech();setSpeaking(false);};
+ useEffect(()=>hush,[q?.id,lang,screen]); // eslint-disable-line react-hooks/exhaustive-deps
+ const listen=()=>{if(speaking){hush();return;}
+  const say=text=>({lang:isArabic(text)?'ar-SA':'en-US',text:text.replace(/_{2,}/g,t.blank)}),done=()=>{speech.current=null;setSpeaking(false);};
+  unlockSpeechAudio();setError('');setSpeaking(true);
+  speech.current=speakAdaptiveParts([say(stem(q)),...q.options.map((o,i)=>say(String.fromCharCode(65+i)+'. '+shown(q,o)))],speed,undefined,done,e=>{done();setError(e?.message||String(e));},voices,undefined,volume);};
+ const setupTranslator=async()=>{setTranslator('loading');try{await prepareLocalTranslation();setTranslator('idle');}catch(e){setTranslator('setup');setError(e?.message||'تعذّر تجهيز المترجم.');}};
+ const translating=row=>lang==='ar'&&!row.ar&&row.lead&&arabic[row.id]===undefined&&translator==='idle';
  const dirOf=text=>isArabic(text)?'rtl':'ltr',categoryName=id=>lang==='en'&&EN_CATEGORIES[id]||categories[id]||categories.normal;
- const topicName=id=>QUIZ_TOPICS[id]?.[lang]||(id?.startsWith?.('page:')?t.page+' '+id.slice(5):id);
+ const topicName=id=>QUIZ_TOPICS[id]?.[lang]||questions.find(x=>x.topic===id)?.topicTitle?.[lang]||(id?.startsWith?.('page:')?t.page+' '+id.slice(5):id);
  const toggleCategory=id=>setChosen(old=>{const list=old||[],next=list.includes(id)?list.filter(x=>x!==id):[...list,id];return next.length?next:null;});
  const choices=(label,value,set,options)=><fieldset className="exam-field"><legend>{label}</legend><div className="exam-chips">{options.map(([id,name])=><button type="button" key={id} aria-pressed={value===id} className="exam-chip" onClick={()=>set(id)}>{name}</button>)}</div></fieldset>;
- const translatable=questions.some(x=>x.ar);
+ const translatable=questions.some(x=>x.ar||x.lead);
+ const translatorNote=lang==='ar'&&(translator==='setup'||translator==='loading')&&<div className="exam-card exam-note" role="status"><p>{translator==='loading'?'جارٍ تنزيل المترجم. أكمل الاختبار بالإنجليزية وستظهر الترجمة عند الانتهاء.':'ترجمة أسئلة هذا الشابتر تحتاج تنزيل المترجم مرة واحدة على جهازك.'}</p>{translator==='setup'&&<button className="primary-btn" onClick={setupTranslator}><Download size={16}/> تنزيل المترجم</button>}</div>;
  // The reader's panels can be scrolled or transformed, so the exam lives outside them.
  return createPortal(<div className="exam" role="dialog" aria-modal="true" aria-label="مركز الاختبارات" dir="rtl" ref={panel} tabIndex={-1}>
- <header className="exam-top"><div className="exam-brand"><span><BookOpen size={24}/></span><div><h2>{screen==='setup'?'الاختبار الذكي':t.exam}</h2><p dir="auto">{lesson?.title}</p></div></div><button className="exam-leave" onClick={leave} aria-label="إغلاق الاختبار"><X size={17}/> خروج</button></header>
+ <header className="exam-top"><div className="exam-brand"><span><BookOpen size={24}/></span><div><h2>{screen==='setup'?'الاختبار الذكي':t.exam}</h2><p dir="auto">{lesson?.title}</p></div></div><button className="outline-btn" onClick={leave} aria-label="إغلاق الاختبار"><X size={17}/> خروج</button></header>
  {error&&<p role="alert" className="exam-error">{error}</p>}
  {screen==='setup'&&<main className="exam-setup">
   <section className="exam-card">
@@ -73,9 +99,9 @@ export default function QuizStudio({lesson,sections=[],marks=[],allMarks=marks,c
    {available?<><strong className="exam-big">{amount}</strong><p>{countAr(amount,'سؤال','سؤالان','أسئلة','سؤالًا').replace(/^\d+\s*/,'')} من أصل {available} متاح{mode==='marks'?' عن '+countAr(eligible.length-plan.uncovered.length,'تحديد واحد','تحديدين','تحديدات','تحديدًا'):''}، بالإنجليزية.</p><p className="exam-muted">تُقدَّم الأسئلة الجديدة وما أخطأت فيه سابقًا، ويتغير الاختبار كل مرة.</p></>
     :<p>{mode==='marks'?(pool.length?'لا تكفي هذه التحديدات لتكوين سؤال.':'لا توجد تحديدات بعد. ظلّل نصًا من المنهج واختر له تصنيفًا، أو ابدأ اختبارًا عشوائيًا.'):'لا يوجد نص كافٍ في هذا المنهج لتكوين أسئلة.'}</p>}
    {plan.uncovered.length>0&&<details className="exam-uncovered"><summary>تحديدات بلا سؤال ({plan.uncovered.length})</summary><p>ظلّل جملة كاملة بدل كلمة أو رقم.</p>{plan.uncovered.slice(0,8).map((m,i)=><p key={m.id||i} dir="auto">{m.spans.map(r=>r.text).join(' ').slice(0,90)}</p>)}</details>}
-   <button className="exam-primary" disabled={!available} onClick={generate}>توليد اختبار</button>
-   {mistakes.length>0&&<button className="exam-secondary" onClick={()=>launch(mistakes)}>بنك الأخطاء ({mistakes.length})</button>}
-   {bookmarks.length>0&&<button className="exam-secondary" onClick={()=>launch(bookmarks)}>الأسئلة المحفوظة ({bookmarks.length})</button>}
+   <button className="primary-btn" disabled={!available} onClick={generate}>توليد اختبار</button>
+   {mistakes.length>0&&<button className="outline-btn" onClick={()=>launch(mistakes)}>بنك الأخطاء ({mistakes.length})</button>}
+   {bookmarks.length>0&&<button className="outline-btn" onClick={()=>launch(bookmarks)}>الأسئلة المحفوظة ({bookmarks.length})</button>}
    {history.length>0&&<details><summary>النتائج السابقة ({history.length})</summary>{history.slice(0,20).map((h,i)=><p key={i}>{new Date(h.date).toLocaleDateString('ar-SA')} · {h.correct}/{h.total} ({h.score}%)</p>)}</details>}
   </aside></main>}
  {screen==='test'&&q&&<main className="exam-test">
@@ -83,14 +109,16 @@ export default function QuizStudio({lesson,sections=[],marks=[],allMarks=marks,c
   <div className="exam-main" dir={t.dir}>
    <div className="exam-progress" role="progressbar" aria-label={t.answered} aria-valuemin={0} aria-valuemax={questions.length} aria-valuenow={Object.keys(answers).length}><span style={{width:100*Object.keys(answers).length/questions.length+'%'}}/></div>
    <div className="exam-card exam-info"><div><span className="exam-tag">{q.types?.map(categoryName).join(lang==='en'?', ':'، ')||t.levels[q.level-1]||t.page+' '+q.page}</span><strong dir="auto">{topicName(q.topic)||q.documentTitle||lesson?.title}</strong></div>
-    <div className="exam-info-actions">{remaining!==null&&<span className={'exam-time'+(remaining<30?' is-low':'')} aria-label={t.time}><Clock size={16}/> {clock(remaining)}</span>}{translatable&&<button className="exam-pill" onClick={()=>setLang(lang==='en'?'ar':'en')}><Languages size={16}/> {t.swap}</button>}<button className="exam-pill" aria-pressed={bookmarks.some(x=>x.id===q.id)} onClick={toggleSaved}><Star size={16} fill={bookmarks.some(x=>x.id===q.id)?'currentColor':'none'}/> {bookmarks.some(x=>x.id===q.id)?t.saved:t.save}</button><span className="exam-count"><small>{t.question}</small><b dir="ltr">{index+1} / {questions.length}</b></span></div></div>
-   <section className="exam-card exam-question"><h3 dir={dirOf(stem(q))}>{stem(q)}</h3><div className="exam-options" role="radiogroup" aria-label={t.question+' '+(index+1)}>{q.options.map((option,i)=><button key={option} role="radio" aria-checked={answers[q.id]===option} dir={dirOf(shown(q,option))} onClick={()=>choose(option)}><span>{String.fromCharCode(65+i)}</span><span>{shown(q,option)}</span></button>)}</div></section>
-   <nav className="exam-nav"><button className="exam-secondary" disabled={index===0} onClick={()=>setIndex(i=>i-1)}>{lang==='en'?<ArrowLeft size={17}/>:<ArrowRight size={17}/>} {t.prev}</button><div><button className={index===questions.length-1?'exam-primary':'exam-secondary'} onClick={askFinish}>{t.finish}</button>{index<questions.length-1&&<button className="exam-primary" onClick={()=>setIndex(i=>i+1)}>{t.next} {lang==='en'?<ArrowRight size={17}/>:<ArrowLeft size={17}/>}</button>}</div></nav>
+    <div className="exam-info-actions">{remaining!==null&&<span className={'exam-time'+(remaining<30?' is-low':'')} aria-label={t.time}><Clock size={16}/> {clock(remaining)}</span>}<button className="outline-btn exam-pill" aria-pressed={speaking} onClick={listen}>{speaking?<Square size={16}/>:<Volume2 size={16}/>} {speaking?t.stop:t.listen}</button>{translatable&&<button className="outline-btn exam-pill" onClick={()=>setLang(lang==='en'?'ar':'en')}><Languages size={16}/> {t.swap}</button>}<button className="outline-btn exam-pill" aria-pressed={bookmarks.some(x=>x.id===q.id)} onClick={toggleSaved}><Star size={16} fill={bookmarks.some(x=>x.id===q.id)?'currentColor':'none'}/> {bookmarks.some(x=>x.id===q.id)?t.saved:t.save}</button><span className="exam-count"><small>{t.question}</small><b dir="ltr">{index+1} / {questions.length}</b></span></div></div>
+   {translatorNote}
+   <section className="exam-card exam-question" aria-busy={!!translating(q)}>{translating(q)&&<small className="exam-muted" role="status">جارٍ ترجمة السؤال…</small>}<h3 dir={dirOf(stem(q))}>{stem(q)}</h3><div className="exam-options" role="radiogroup" aria-label={t.question+' '+(index+1)}>{q.options.map((option,i)=><button key={option} role="radio" aria-checked={answers[q.id]===option} dir={dirOf(shown(q,option))} onClick={()=>choose(option)}><span>{String.fromCharCode(65+i)}</span><span>{shown(q,option)}</span></button>)}</div></section>
+   <nav className="exam-nav"><button className="outline-btn" disabled={index===0} onClick={()=>setIndex(i=>i-1)}>{lang==='en'?<ArrowLeft size={17}/>:<ArrowRight size={17}/>} {t.prev}</button><div><button className={index===questions.length-1?'primary-btn':'outline-btn'} onClick={askFinish}>{t.finish}</button>{index<questions.length-1&&<button className="primary-btn" onClick={()=>setIndex(i=>i+1)}>{t.next} {lang==='en'?<ArrowRight size={17}/>:<ArrowLeft size={17}/>}</button>}</div></nav>
   </div></main>}
  {screen==='result'&&result&&<main className="exam-result" dir={t.dir}>
   <section className="exam-card exam-score"><div><h3>{t.result}</h3><strong className="exam-big">{result.percent}%</strong><p>{t.score(result.correct,result.total)}</p></div>
    {(()=>{const byType=result.results.some(r=>r.types),groups=breakdown(result.results,r=>byType?r.types||[]:[r.topic||'page:'+r.page]);return <div className="exam-bars"><h4>{byType?t.byCategory:t.byTopic}</h4>{groups.map(g=><div key={g.key}><span>{byType?categoryName(g.key):topicName(g.key)}</span><b dir="ltr">{g.correct}/{g.total}</b><i><em style={{width:g.percent+'%'}}/></i></div>)}</div>;})()}</section>
-  <div className="exam-nav exam-result-actions"><button className="exam-primary" disabled={!available} onClick={generate}><RotateCcw size={16}/> {t.again}</button>{result.correct<result.total&&<button className="exam-secondary" onClick={()=>launch(result.results.filter(r=>!r.correct))}>{t.wrong} ({result.total-result.correct})</button>}<button className="exam-secondary" onClick={()=>setScreen('setup')}>{t.setup}</button>{translatable&&<button className="exam-secondary" onClick={()=>setLang(lang==='en'?'ar':'en')}><Languages size={16}/> {t.swap}</button>}</div>
+  <div className="exam-nav exam-result-actions"><button className="primary-btn" disabled={!available} onClick={generate}><RotateCcw size={16}/> {t.again}</button>{result.correct<result.total&&<button className="outline-btn" onClick={()=>launch(result.results.filter(r=>!r.correct))}>{t.wrong} ({result.total-result.correct})</button>}<button className="outline-btn" onClick={()=>setScreen('setup')}>{t.setup}</button>{translatable&&<button className="outline-btn" onClick={()=>setLang(lang==='en'?'ar':'en')}><Languages size={16}/> {t.swap}</button>}</div>
+  {translatorNote}
   <h3 className="exam-review-title"><ClipboardList size={18}/> {t.review}</h3>
   {[...result.results].sort((a,b)=>a.correct-b.correct).map(r=><article key={r.id} className={'exam-card exam-review '+(r.correct?'is-correct':'is-wrong')}><strong className="exam-verdict">{r.correct?<Check size={17}/>:<X size={17}/>} {r.correct?t.ok:t.bad}</strong><h4 dir={dirOf(stem(r))}>{stem(r)}</h4>{!r.correct&&<p><small>{t.yours}</small><span dir="auto">{r.selected?shown(r,r.selected):t.none}</span></p>}<p className="exam-right"><small>{t.right}</small><span dir="auto">{shown(r,r.answer)}</span></p><details open={!r.correct}><summary>{t.source} · {t.page} {r.page}</summary><blockquote dir="auto">{r.source}</blockquote></details></article>)}
  </main>}

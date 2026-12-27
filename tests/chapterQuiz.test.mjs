@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {CHAPTER_QUIZZES,QUIZ_TOPICS} from '../src/data/chapterQuizzes.js';
 import {startQuiz,validateQuestion,gradeQuiz,updateStats,breakdown} from '../src/lib/quizEngine.js';
-import {analyseMarks,analyseChapter,pickExam,docsOf,compact,expandMark,sentencesOf,isArabic} from '../src/lib/smartQuiz.js';
+import {analyseMarks,analyseChapter,pickExam,docsOf,compact,expandMark,sentencesOf,isArabic,translateQuestion} from '../src/lib/smartQuiz.js';
 import {studySections} from '../src/lib/studySections.js';
 const {tables}=JSON.parse(await readFile(new URL('../public/initial-data/catalog.json',import.meta.url),'utf8'));
 const chapter=Object.keys(CHAPTER_QUIZZES)[0],sections=tables.sections.filter(s=>s.lesson_id===chapter),lesson=tables.lessons.find(l=>l.id===chapter),docs=docsOf(studySections(sections));
@@ -64,4 +64,18 @@ test('learners skip running headers and page numbers but keep every real paragra
  assert.ok(dropped.length>0&&dropped.every(t=>t==='Restricted'||/^\d+$/.test(t)));
  assert.ok(kept.every(s=>s.content_ar?.trim()));
  const only=[{content_en:'7'}];assert.deepEqual(studySections(only),only);
+});
+test('a chapter without curated questions gets topics, reasoning questions and Arabic wording',async()=>{
+ const plan=analyseChapter('chapter-two',{docs:docsOf(sections)}),all=[...plan.questions.values()],leads=new Set(all.map(q=>q.lead));
+ assert.ok(all.length>80);for(const lead of ['term','meaning','purpose','year','word'])assert.ok(leads.has(lead),lead);
+ assert.ok(plan.groups.some(g=>g.key==='h:systemsstudy'));assert.ok(all.every(q=>q.options.length===4&&!isArabic(q.question)&&isArabic(q.topicTitle.ar)));
+ const exam=pickExam(plan,{count:15});assert.ok(exam.filter(q=>q.lead!=='word').length>=6);assert.equal(new Set(exam.map(q=>q.source)).size,15);
+ const heading=analyseMarks([mark('h',9,'4. Systems Study:')],{docs:docsOf(sections),bank:[]});assert.ok(heading.questions.size>10);
+ const word=all.find(q=>q.lead==='word'),ar=await translateQuestion(word,async text=>text.includes('____')?'هذه ال_______ مترجمة':'كلمة');
+ assert.ok(ar.question.includes(' ____ ')&&isArabic(ar.question));assert.equal(new Set(Object.values(ar.options)).size,4);
+ const steps=[],partly=await translateQuestion(word,async text=>text.includes('____')||text.includes('(X)')?'ترجمة بلا فراغ':'كلمة '+text,step=>steps.push(step));
+ assert.ok(partly.question.includes(word.body)&&isArabic(partly.options[word.answer]));assert.equal(steps.length,5);
+ assert.ok((await translateQuestion(word,async text=>text.includes('(X)')?'جملة (X) كاملة':'لا فراغ')).question.includes('جملة ____ كاملة'));
+ await assert.rejects(translateQuestion(word,async()=>'no arabic'));
+ const year=all.find(q=>q.lead==='year');assert.deepEqual(Object.keys((await translateQuestion(year,async()=>'في ____ حدث')).options),Object.values((await translateQuestion(year,async()=>'في ____ حدث')).options));
 });

@@ -42,6 +42,18 @@ try{
   await exam.getByRole('button',{name:'Finish'}).click();await exam.getByText('Your result').waitFor();assert.equal(await exam.locator('.exam-review').count(),20);await fits();await shot('result');
   const saved=await page.evaluate(()=>Object.keys(JSON.parse(localStorage.getItem('hsa-quiz:account:public:stats'))).length);assert.equal(saved,20);
   await exam.getByRole('button',{name:'New exam, same settings'}).click();assert.equal(await exam.locator('.exam-grid button').count(),20);
+  await page.keyboard.press('Escape');await exam.waitFor({state:'detached'});
+  // A newly added chapter behaves like the first one, and the exam follows the site theme.
+  const second='1. Queueing Systems\nQueueing Theory: This field studies how waiting lines form and how service can be organised. A customer refers to any unit that arrives and asks for service. A server is defined as the person or machine that provides the service. Arrival Rate: The average number of customers who reach the system in one hour. Service Rate: The average number of customers who can be served in one hour. Managers add more servers to reduce the average waiting time. Engineers study arrivals to determine the busiest hours of the day. Banks open extra windows to improve customer satisfaction. Hospitals record every visit to identify the causes of delay. Examples of queues include airports, banks, hospitals, and toll gates. The first queueing paper was published in 1909 by a Danish engineer.';
+  if(phone)await page.getByRole('button',{name:'فتح القائمة'}).click();
+  await page.getByRole('button',{name:'مكتبتي المحلية'}).click();await page.locator('.device-study input[type=file]:enabled').waitFor({state:'attached'});
+  await page.locator('.device-study input[type=file]').setInputFiles({name:'Chapter 2.txt',mimeType:'text/plain',buffer:Buffer.from(second)});
+  await page.locator('.device-reader h2').filter({hasText:'Chapter 2'}).waitFor();await page.getByRole('button',{name:'الاختبار الذكي'}).click();
+  await exam.getByRole('button',{name:'توليد اختبار',exact:true}).click();assert.ok(await exam.locator('.exam-grid button').count()>=8);
+  assert.doesNotMatch(await exam.locator('.exam-question').innerText(),arabic);await exam.getByRole('button',{name:'Listen'}).waitFor();await shot('second');
+  await exam.getByRole('button',{name:'العربية'}).click();await exam.getByRole('button',{name:'تنزيل المترجم'}).waitFor();
+  const paint=()=>exam.evaluate(e=>getComputedStyle(e).backgroundColor===getComputedStyle(document.body).backgroundColor);assert.ok(await paint(),'light theme');
+  await page.evaluate(()=>{document.documentElement.dataset.theme='dark';});assert.ok(await paint(),'dark theme');await shot('dark');
   assert.deepEqual(errors,[]);await page.close();console.log('PASS smart exam on '+name);
  }
 }catch(e){console.error(e);process.exitCode=1;}finally{await browser?.close();server.kill('SIGTERM');}
