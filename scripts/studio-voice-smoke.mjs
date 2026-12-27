@@ -53,7 +53,7 @@ try{
  console.log('PASS shared model downloaded, verified and tested in '+(Date.now()-t)+' ms');
  const flags=await page.evaluate(()=>JSON.parse(localStorage.getItem('hsa-four-neural-voices-v1')));
  assert.equal(Object.keys(flags).filter(k=>k.startsWith('supertonic:')&&flags[k]).length,4);
- for(const name of ['نايف','نورة','Adam','Emma'])await play(name);
+ for(const name of ['نايف','نورة','George','Charlotte'])await play(name);
  await context.setOffline(true);await page.reload({waitUntil:'domcontentloaded'});
  await page.locator('main.page-content').waitFor({timeout:25000});await open();
  await play('نورة');console.log('PASS offline after reload');

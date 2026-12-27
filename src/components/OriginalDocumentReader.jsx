@@ -244,7 +244,7 @@ export default function OriginalDocumentReader({lesson,sections=[],userId,isAdmi
   // A single speech queue for the page avoids repeated synth.cancel() between paragraphs.
   cancelSpeech.current=speakParts(plan.parts,speed,()=>setAudioStarting(false),()=>{
    if(run.current!==j.id)return;completePrevious();advance();
-  },msg=>{if(run.current===j.id){stop();if(/Noah|كريم|صوت إنجليزي متاح|صوت عربي متاح|الصوت المستقل/.test(msg))showPanel('settings');setError(msg)}},voices,
+  },msg=>{if(run.current===j.id){stop();if(/جهّز صوت|صوت إنجليزي متاح|صوت عربي متاح|الصوت المستقل/.test(msg))showPanel('settings');setError(msg)}},voices,
    ({index,lang})=>{
     if(run.current!==j.id)return;
     completePrevious();previous=index;const part=plan.parts[index];if(!part)return;

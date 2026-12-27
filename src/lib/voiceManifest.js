@@ -28,12 +28,12 @@ const studio=(id,style,meta)=>({id:'supertonic:'+id,model:'supertonic-3',modelKe
  license:'OpenRAIL-M',source:'https://huggingface.co/Supertone/supertonic-3',...meta});
 export const OFFLINE_VOICE_PACKS=Object.freeze([
  {...official('ar_JO-kareem-medium','ar/ar_JO/kareem/medium',
-    {lang:'ar',gender:'male',label:'كريم',accent:'عربي أردني',license:'راجع بطاقة النموذج',
+    {lang:'ar',gender:'male',label:'فهد',accent:'عربي أردني',license:'راجع بطاقة النموذج',
      source:'https://huggingface.co/rhasspy/piper-voices'}),recommended:true,
   // Measured: added vowels halve this voice's errors but hurt the other Arabic voices.
   tashkeel:true},
  {...custom('hsa-emirati-female','vadimbelsky/arabic-emirati-female-piper','arabic-emirati-female-model',
-    {lang:'ar',gender:'female',label:'ريم',accent:'عربي إماراتي',license:'MIT',
+    {lang:'ar',gender:'female',label:'العنود',accent:'عربي إماراتي',license:'MIT',
      source:'https://huggingface.co/vadimbelsky/arabic-emirati-female-piper',sha256:'1578a9b27d01a0626227225b148179628b770607dd61bdbbc41865bd399106b1'}),recommended:true},
  {...official('en_US-joe-medium','en/en_US/joe/medium',
     {lang:'en',gender:'male',label:'James',accent:'American English',license:'CC0',
@@ -43,8 +43,8 @@ export const OFFLINE_VOICE_PACKS=Object.freeze([
      source:'https://huggingface.co/rhasspy/piper-voices'}),recommended:true},
  studio('ar-male','M1',{lang:'ar',gender:'male',label:'نايف'}),
  studio('ar-female','F1',{lang:'ar',gender:'female',label:'نورة'}),
- studio('en-male','M1',{lang:'en',gender:'male',label:'Adam'}),
- studio('en-female','F1',{lang:'en',gender:'female',label:'Emma'}),
+ studio('en-male','M1',{lang:'en',gender:'male',label:'George'}),
+ studio('en-female','F1',{lang:'en',gender:'female',label:'Charlotte'}),
 ].map(pack=>Object.freeze(pack)));
 
 export function findOfflineVoice(id){return OFFLINE_VOICE_PACKS.find(p=>p.id===id)||null}
