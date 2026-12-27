@@ -75,13 +75,17 @@ test('original public catalog restores exactly once, without overwriting local c
  validatePublicSeed(seed);
  const t=seed.tables;
  assert.equal(t.subjects.length,1);assert.equal(t.lessons.length,1);assert.equal(t.sections.length,105);
- assert.equal(t.sections.filter(r=>r.content_ar?.trim()).length,33);
+ assert.equal(t.sections.filter(r=>r.content_ar?.trim()).length,105);
  assert.equal(t.site_settings[0].content.team.length,3);assert.equal(t.site_feedback_form[0].questions.length,2);
  assert.ok(!('users' in seed)&&!('site_feedback_responses' in t)&&!('user_profiles' in t));
  const base={users:[],tables:{subjects:[],lessons:[],sections:[],study_document_publications:[],site_settings:[{id:1,content:{}}],site_feedback_form:[{id:1,questions:[],version:1,revision:1,published:false}]}};
  assert.equal(mergePublicSeed(base,seed),true);assert.equal(base.tables.sections.length,105);
  base.tables.sections[0].content_ar='تعديل محلي';base.tables.sections.pop();
  assert.equal(mergePublicSeed(base,seed),false);assert.equal(base.tables.sections.length,104);assert.equal(base.tables.sections[0].content_ar,'تعديل محلي');
+ // Browsers that already hold the first release receive only the missing translations.
+ const old={...structuredClone(base),publicSeedVersion:'public-catalog-2026-12-27-v1'};old.tables.sections[1].content_ar=null;old.tables.sections[2].content_ar='';old.tables.sections[2].content_en='locally edited';
+ assert.equal(mergePublicSeed(old,seed),true);assert.equal(old.tables.sections.length,104);assert.equal(old.tables.sections[0].content_ar,'تعديل محلي');assert.ok(old.tables.sections[1].content_ar);assert.equal(old.tables.sections[2].content_ar,'');
+ assert.equal(mergePublicSeed(old,seed),false);
  const edited={users:[],tables:{...structuredClone(base.tables),site_settings:[{id:1,content:{siteName:'Custom'}}],site_feedback_form:[{id:1,version:3,published:false,questions:[]}]}};mergePublicSeed(edited,seed);
  assert.equal(edited.tables.site_settings[0].content.siteName,'Custom');assert.equal(edited.tables.site_feedback_form[0].published,false);
  const manifest=JSON.parse(await readFile(new URL('../public/initial-data/asset-manifest.json',import.meta.url),'utf8'));

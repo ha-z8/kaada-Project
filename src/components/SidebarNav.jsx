@@ -37,7 +37,7 @@ export default function SidebarNav({
     </button>
     {!closed&&items.map(item=>{
      if(item.id==='subjects')return <div className="sidebar-subjects-group" key={item.id}>
-      <div className="side-title"><span>{item.label}</span>{isAdmin&&<button className="icon-btn small-icon" onClick={onNewSubject} aria-label="إضافة مادة"><Plus size={19}/></button>}</div>
+      {(isAdmin||item.label!==group.title)&&<div className="side-title"><span>{item.label}</span>{isAdmin&&<button className="icon-btn small-icon" onClick={onNewSubject} aria-label="إضافة مادة"><Plus size={19}/></button>}</div>}
       {library.subjects.map(subject=><button key={subject.id}
         className={'subject-link '+(subjectId===subject.id?'active':'')}
         onClick={()=>onSubject(subject.id)}>

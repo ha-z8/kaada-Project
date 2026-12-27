@@ -55,7 +55,6 @@ export default function OriginalDocumentReader({lesson,sections=[],userId,isAdmi
  const exactChosen=useMemo(()=>mergeDocumentRanges(chosen,pageSpans),[chosen,pageSpans]);
  const [selection,setSelection]=useState(false),[width,setWidth]=useState(700),[reload,setReload]=useState(0),[local,setLocal]=useState(false);
  const canvas=useRef(null),layer=useRef(null),sheet=useRef(null),wrap=useRef(null),divs=useRef([]),cancelSpeech=useRef(null),run=useRef(0),job=useRef(null),pdfModule=useRef(null),readyPage=useRef(null),selectedRange=useRef([]);
- useNotice(!rendering&&pdf&&!hasText&&readyPage.current===pageNo?'هذه الصفحة لا تحتوي نصًا قابلًا للقراءة.':'','warning');
  const markKey=selectionKey(local?(userId||'device'):(access?.scope||'public'),local?'local:'+lesson.id:(access?.path||lesson.id))+':'+(pdf?.fingerprints?.[0]||'unloaded');
  const [customCategories,setCustomCategories]=useState(()=>loadMarkCategories(userId));
  const [quiz,setQuiz]=useState(null);

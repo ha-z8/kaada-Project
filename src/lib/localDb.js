@@ -1,7 +1,7 @@
 // Authoritative per-origin database. No network calls; permissions are application
 // controls on a trusted local device, not a security boundary against its owner.
 import bcrypt from 'bcryptjs';
-import {PUBLIC_SEED_VERSION,loadPublicSeed,mergePublicSeed} from './publicSeed.js';
+import {PUBLIC_SEED_VERSION,loadPublicSeed,mergePublicSeed,needsPublicSeed} from './publicSeed.js';
 import {normalizeUsername,validUsername,usernameLoginEmail} from './username.js';
 const DB='hsa-browser-local-v1', SESSION='hsa-local-session';
 const tableNames=['subjects','lessons','sections','study_progress','app_roles','user_profiles','account_signup_attempts','site_settings','site_owners','site_edit_permissions','offline_edit_receipts','platform_incidents','study_document_publications','study_document_attachments','site_feedback_form','site_feedback_responses'];
@@ -23,7 +23,7 @@ const key=(bucket,path)=>bucket+'/'+path;
 function registerUrl(asset){if(urls.has(asset.key))URL.revokeObjectURL(urls.get(asset.key));urls.set(asset.key,URL.createObjectURL(asset.blob));}
 let seedError='';
 async function installPublicSeed(){
- if(typeof window==='undefined'||!await stateOperation(false,s=>!s.publicSeedVersion&&!s.storageMetadata))return;
+ if(typeof window==='undefined'||!await stateOperation(false,needsPublicSeed))return;
  const {seed,assets}=await loadPublicSeed(),db=await open();
  await new Promise((resolve,reject)=>{
   const tx=db.transaction(['state','assets'],'readwrite'),state=tx.objectStore('state'),files=tx.objectStore('assets');

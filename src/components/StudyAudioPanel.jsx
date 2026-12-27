@@ -30,7 +30,7 @@ export default function StudyAudioPanel({
  return <div className="audio-panel study-player modern-study-player">
    <header className="modern-player-header">
      <div className="modern-player-brand"><span className="modern-player-mark"><Headphones size={21}/></span>
-       <div><span className="modern-eyebrow">KAADA AUDIO</span><h3>استمع وافهم</h3></div>
+       <div><span className="modern-eyebrow">المشغّل الصوتي</span><h3>استمع وافهم</h3></div>
      </div>
      <span className={'modern-player-status '+(playing?'is-playing':'')}><span className="status-led"/>{state}</span>
    </header>

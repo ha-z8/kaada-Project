@@ -1,6 +1,6 @@
 // A one-time copy of the original published catalog. Private accounts, ratings,
 // draft documents and credentials must never be distributed in this seed.
-export const PUBLIC_SEED_VERSION='public-catalog-2026-12-27-v1';
+export const PUBLIC_SEED_VERSION='public-catalog-2026-12-27-v2';
 const tables=['subjects','lessons','sections','study_document_publications','site_settings','site_feedback_form'];
 const fields={
  subjects:['id','title','description','created_at'],
@@ -18,10 +18,19 @@ export function validatePublicSeed(seed){
  if(t.site_settings.length!==1||t.site_feedback_form.length!==1||!t.site_feedback_form[0].published)throw Error('إعدادات المنصة الابتدائية ناقصة.');
  return seed;
 }
+export const needsPublicSeed=s=>!s.storageMetadata&&s.publicSeedVersion!==PUBLIC_SEED_VERSION;
 export function mergePublicSeed(state,seed){
  validatePublicSeed(seed);
- if(state.publicSeedVersion||state.storageMetadata)return false;
+ if(!needsPublicSeed(state))return false;
  const t=state.tables;
+ if(state.publicSeedVersion){
+  // Upgrade: only complete translations that are still empty and whose original
+  // text is unchanged. Local edits and deletions always win.
+  const fresh=new Map(seed.tables.sections.map(r=>[r.id,r]));
+  for(const row of t.sections){const next=fresh.get(row.id);if(next?.content_ar&&!row.content_ar?.trim()&&row.content_en===next.content_en){row.content_ar=next.content_ar;row.translated_at=next.translated_at;}}
+  state.publicSeedVersion=PUBLIC_SEED_VERSION;
+  return true;
+ }
  // Do not replace local edits, or reintroduce children of an already locally
  // modified/deleted lesson. Fresh public data is copied with original UUIDs.
  const existingLessons=new Set(t.lessons.map(l=>l.id));

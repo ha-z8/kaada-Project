@@ -1,3 +1,4 @@
+import {countAr} from '../lib/countAr.js';
 import {useEffect,useRef,useState} from 'react';
 import {Star,Plus,Trash2,Printer,RefreshCw,Eye,EyeOff,Send,CheckCircle2,ClipboardList,ChevronUp,ChevronDown,MessageSquare,ArrowLeft,ShieldCheck,Heart,Check,LoaderCircle,Sparkles,CalendarDays,Search,ChevronLeft,ChevronRight,Inbox} from 'lucide-react';
 import {localDb} from '../lib/localDb.js';
@@ -61,10 +62,10 @@ export function PublicFeedback({form,onRefresh,onBack}){
    <div className="survey-success-banner"><span className="survey-brand" dir="ltr">HSA <span>4 Study</span></span><SurveyArtwork complete/></div>
    <div className="survey-success-content">
     <div className="survey-success-mark"><CheckCircle2 size={34} strokeWidth={1.8}/></div>
-    <span className="survey-overline"><span/> {justSent?'تم إرسال تقييمك بنجاح':'سبق لك المشاركة في هذا النموذج'}</span>
+    <span className="survey-overline"><span/> {justSent?'تم حفظ تقييمك':'سبق لك المشاركة في هذا النموذج'}</span>
     <h1 id="survey-success-title" ref={successHeading} tabIndex={-1}>شكرًا لك، رأيك يصنع الفرق.</h1>
     <p>نقدّر وقتك وثقتك. مشاركتك تساعدنا على فهم احتياجاتك وتطوير تجربة تعليمية أفضل لجميع مستخدمي المنصة.</p>
-    <div className="survey-success-detail"><CheckCircle2 size={19}/><span>{justSent?'وصلت إجاباتك إلى نظام التقييم.':'سبق تسجيل تقييم لهذا الإصدار من هذا المتصفح.'}</span></div>
+    <div className="survey-success-detail"><CheckCircle2 size={19}/><span>{justSent?'حُفظت إجاباتك في هذا المتصفح.':'سبق تسجيل تقييم لهذا الإصدار من هذا المتصفح.'}</span></div>
     {onBack&&<button type="button" className="survey-primary" onClick={onBack}>العودة إلى المنصة <ArrowLeft size={19}/></button>}
     <small>HSA 4 Study · كل مادة، فهم أعمق.</small>
    </div>
@@ -72,15 +73,15 @@ export function PublicFeedback({form,onRefresh,onBack}){
  </section>;
  return <section className="survey-page" dir="rtl" aria-labelledby="survey-title">
   <header className="survey-hero">
-   <div className="survey-hero-copy"><span className="survey-overline"><span/> تجربة المستخدم</span><span className="survey-brand" dir="ltr">HSA <span>4 Study</span></span><h1 id="survey-title">{form.title}</h1><p>{form.description||'نقدّر رأيك ونسعى إلى تطوير تجربتك التعليمية.'}</p><div className="survey-hero-meta"><span><ClipboardList size={16}/> {total} سؤال</span><span><ShieldCheck size={16}/> دون طلب معلومات شخصية</span></div></div>
+   <div className="survey-hero-copy"><span className="survey-overline"><span/> تجربة المستخدم</span><span className="survey-brand" dir="ltr">HSA <span>4 Study</span></span><h1 id="survey-title">{form.title}</h1><p>{form.description||'نقدّر رأيك ونسعى إلى تطوير تجربتك التعليمية.'}</p><div className="survey-hero-meta"><span><ClipboardList size={16}/> {countAr(total,'سؤال واحد','سؤالان','أسئلة','سؤالًا')}</span><span><ShieldCheck size={16}/> دون طلب معلومات شخصية</span></div></div>
    <SurveyArtwork/>
   </header>
   <div className="survey-progress-panel">
    <div className="survey-progress-top"><div><strong>تقدّمك في التقييم</strong><span>{completed} من {total} أسئلة مكتملة</span></div><b dir="ltr">{percent}%</b></div>
    <div className="survey-progress-track" role="progressbar" aria-label="اكتمال التقييم" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}><span style={{width:percent+'%'}}/></div>
-   <div className="survey-progress-bottom"><span>{allRated?'أصبح تقييمك جاهزًا للإرسال.':'اختر عدد النجوم المناسب لكل سؤال.'}</span><span>{allRated?<CheckCircle2 size={16}/>:<Star size={15}/>} {allRated?'اكتمل التقييم':'من 1 إلى 5 نجوم'}</span></div>
+   <div className="survey-progress-bottom"><span>{allRated?'أصبح تقييمك جاهزًا للحفظ.':'اختر عدد النجوم المناسب لكل سؤال.'}</span><span>{allRated?<CheckCircle2 size={16}/>:<Star size={15}/>} {allRated?'اكتمل التقييم':'من 1 إلى 5 نجوم'}</span></div>
   </div>
-  {!online&&<div className="feedback-sync-notice" role="status">وضع دون إنترنت · يمكنك تعبئة النموذج وحفظه محليًا لإرساله لاحقًا.</div>}
+  {!online&&<div className="feedback-sync-notice" role="status">وضع دون إنترنت · يمكنك تعبئة النموذج وحفظه كالمعتاد.</div>}
   <form className="survey-form" onSubmit={send} aria-busy={busy}>
    <div className="survey-section-heading"><h2>أسئلة التقييم</h2><span>الملاحظات اختيارية</span></div>
    {form.questions.map((q,i)=>{
@@ -102,7 +103,7 @@ export function PublicFeedback({form,onRefresh,onBack}){
     </fieldset>;
    })}
    {error&&<div className="survey-error" role="alert"><p>{error}</p><button type="button" className="outline-btn" disabled={busy} onClick={onRefresh}>تحديث النموذج</button></div>}
-   <footer className="survey-submit-panel"><div><strong>{allRated?'جاهز لإرسال تقييمك':'أكمل تقييم جميع الأسئلة'}</strong><p>{allRated?'بإرسال تقييمك، تساهم في تحسين المنصة.':'تبقى '+(total-completed)+' من الأسئلة.'}</p></div><button type="submit" className="survey-primary" disabled={busy||!hydrated||!allRated}>{busy?<LoaderCircle size={19} className="survey-spin"/>:<Send size={19}/>} {busy?'جارٍ حفظ التقييم…':online?'إرسال التقييم':'حفظ للإرسال لاحقًا'}</button></footer>
+   <footer className="survey-submit-panel"><div><strong>{allRated?'تقييمك جاهز للحفظ':'أكمل تقييم جميع الأسئلة'}</strong><p>{allRated?'يُحفظ تقييمك في هذا المتصفح.':'تبقى '+countAr(total-completed,'سؤال واحد','سؤالان','أسئلة','سؤالًا')+'.'}</p></div><button type="submit" className="survey-primary" disabled={busy||!hydrated||!allRated}>{busy?<LoaderCircle size={19} className="survey-spin"/>:<Send size={19}/>} {busy?'جارٍ حفظ التقييم…':'حفظ التقييم'}</button></footer>
    <p className="survey-privacy"><ShieldCheck size={16}/> لا نطلب اسمك أو بريدك. يُرجى عدم كتابة بيانات شخصية في الملاحظات.</p>
   </form>
  </section>;
@@ -223,7 +224,7 @@ export default function FeedbackAdmin({userId,onFormChange}){
  const versions=[...new Set([form?.version,...rows.map(r=>r.form_version)].filter(Boolean))].sort((a,b)=>b-a),filtered=rows.filter(r=>r.form_version===version).sort((a,b)=>b.created_at.localeCompare(a.created_at));
  const report=feedbackReport(filtered,filtered[0]?.questions||(version===form?.version?form?.questions:[])||[]);
  const highlights=feedbackReportHighlights(report),period=filtered.length?date(filtered[filtered.length-1].created_at)+' — '+date(filtered[0].created_at):'لا توجد استجابات';
- return <section className="feedback-page feedback-admin" dir="rtl"><header><span className="eyebrow">إدارة المنصة</span><h1>إدارة تقييم المنصة</h1><p>إدارة الأسئلة ومراجعة النتائج وطباعة التقارير.</p></header>{error&&<p className="feedback-error" role="alert">{error}</p>}{status&&<p role="status">{status}</p>}
+ return <section className="feedback-page feedback-admin" dir="rtl"><header><span className="eyebrow">إدارة المنصة</span><h1>إدارة تقييم المنصة</h1><p>إدارة الأسئلة ومراجعة النتائج وطباعة التقارير. تظهر هنا التقييمات المحفوظة في هذا المتصفح فقط.</p></header>{error&&<p className="feedback-error" role="alert">{error}</p>}{status&&<p role="status">{status}</p>}
  <div className="feedback-tools"><div className="segmented"><button className={tab==='edit'?'is-active':''} onClick={()=>setTab('edit')}>النموذج والأسئلة</button><button className={tab==='report'?'is-active':''} onClick={()=>setTab('report')}>النتائج والتقارير</button></div><button className="outline-btn" disabled={loading||busy} onClick={()=>{if(!dirty||window.confirm('تجاهل التعديلات غير المحفوظة؟'))void reload()}}><RefreshCw size={16}/> تحديث البيانات</button></div>
  {loading&&<p role="status">جارٍ تحميل البيانات…</p>}{(!online||cachedAt)&&<div className="feedback-sync-notice" role="status"><div><strong>نسخة محلية من إدارة التقييمات</strong><p>{cachedAt?'آخر تحديث: '+date(cachedAt)+' · ':''}يمكن مراجعة التقارير وطباعتها وحفظ مسودة للأسئلة محليًا. الحذف والنشر وإنشاء دورة يتطلب اتصالًا بالخادم.</p></div></div>}
  {form&&draft&&tab==='edit'&&<div className="feedback-form"><div className="feedback-card feedback-cycle-card"><div><span className="eyebrow">دورات التقييم</span><h2>إنشاء دورة تقييم جديدة</h2><p>ابدأ نموذجًا جديدًا بأسئلة مختلفة، مع الاحتفاظ بتقارير الإصدارات التي لها استجابات سابقة.</p></div><button type="button" className="outline-btn" disabled={loading||busy||!online} onClick={()=>setNewCycle(true)}><Plus size={17}/> تقييم جديد</button></div>{newCycle&&<div className="feedback-confirm" role="alert"><div><strong>بدء دورة تقييم جديدة</strong><p>سيُخفى النموذج الحالي وتُفرغ أسئلة النموذج الجديد. تُحتفظ بالاستجابات السابقة ولا تُحذف. {dirty?'ستُستبدل تعديلاتك غير المحفوظة.':''}</p></div><div className="feedback-tools"><button type="button" className="primary-btn" disabled={busy} onClick={beginCycle}>{busy?'جارٍ الإنشاء…':'إنشاء دورة جديدة'}</button><button type="button" className="outline-btn" disabled={busy} onClick={()=>setNewCycle(false)}>إلغاء</button></div></div>}<div className="feedback-card feedback-tools"><div><strong>{form.published?'النموذج ظاهر للمستخدمين':'النموذج مخفي عن المستخدمين'}</strong><p>يمكن لأي مشرف تغيير حالة النموذج.</p></div><button className="outline-btn" disabled={busy||loading||!online} onClick={()=>{if(form.published){void update({published:false},{preserveDraft:true});}else save(true);}}>{form.published?<EyeOff size={17}/>:<Eye size={17}/>} {form.published?'إخفاء النموذج':dirty?'حفظ وإظهار النموذج':'إظهار النموذج'}</button></div>

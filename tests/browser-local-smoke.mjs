@@ -7,6 +7,7 @@ try{
  await page.goto(process.env.HSA_TEST_URL||'http://127.0.0.1:4173/',{waitUntil:'domcontentloaded'});
  await page.getByRole('button',{name:'التخزين المحلي',exact:true}).click();
  await page.getByRole('dialog',{name:'التخزين المحلي'}).waitFor({timeout:30000});
+ await page.getByText('أدوات صاحب المنصة: الحساب والنسخ الاحتياطي',{exact:true}).click();
  await page.getByRole('dialog',{name:'التخزين المحلي'}).getByLabel('اسم المستخدم',{exact:true}).fill('hazzaa-test');
  await page.getByRole('dialog',{name:'التخزين المحلي'}).getByLabel('الاسم',{exact:true}).fill('اختبار محلي');
  await page.getByRole('dialog',{name:'التخزين المحلي'}).getByLabel('كلمة المرور',{exact:true}).fill('Local-password-1234');

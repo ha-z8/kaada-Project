@@ -2349,3 +2349,42 @@ input,select,textarea{max-width:100%;min-width:0}
 .quiz-options{display:grid;gap:10px;margin:18px 0}.quiz-option{display:flex;align-items:center;gap:12px;text-align:start;border:1px solid #b9ccc1;background:transparent;color:inherit;border-radius:10px;padding:14px;cursor:pointer}
 .quiz-option span:first-child{display:grid;place-items:center;width:28px;height:28px;flex:none;background:#e5f2e8;color:#11381d;border-radius:50%;font-weight:bold}
 .quiz-option.selected,.quiz-nav .selected{border:2px solid #00804a;background:#e5f2e8;color:#11381d}.quiz-nav{display:flex;gap:6px;flex-wrap:wrap;margin:16px 0}.quiz-score{display:grid;justify-items:center;gap:8px;padding:24px;color:#00804a}.quiz-score strong{font-size:3rem}.hsa-quiz-panel progress{width:100%;accent-color:#00804a}
+/* Compact phone toolbar: staff sign-in stays in the drawer, tools become icons. */
+@media(max-width:720px){
+ .topbar-left{flex:1 1 auto}.topbar-left strong{max-width:none;font-size:13px}
+ .topbar-tools{flex:none}.topbar .staff-entry-btn{display:none}
+ .topbar .storage-entry-btn{width:40px;min-height:40px;padding:0;justify-content:center;border-radius:9px}
+ .topbar .storage-entry-btn span{display:none}
+ .topbar .site-global-search-btn{width:40px;min-width:40px;min-height:40px}
+ .topbar .icon-btn{flex:none;width:40px;height:40px}
+ .topbar .role-pill{display:none}
+ .main-footer{flex-flow:row wrap;justify-content:center;gap:4px 18px}
+ .main-footer>span{flex:1 0 100%}
+ .chapter-management-row .lesson-read{display:flex;font-size:12px;gap:4px}
+ .chapter-quiz-trigger{width:100%;justify-content:center}
+}
+.text-view-switch{flex:none}
+.reader-top{flex-wrap:wrap}
+.storage-owner-tools{border-top:1px solid var(--line);margin-top:18px;padding-top:14px}
+.storage-owner-tools>summary{cursor:pointer;font-weight:700;padding:8px 0}
+.storage-owner-tools .form-stack{gap:4px}.storage-owner-tools .form-stack input{min-height:44px}
+.reader-search-input-wrap input::-webkit-search-cancel-button{display:none}
+.reader-search-toggle{margin-bottom:16px}
+.reader-search-toggle>summary{display:inline-flex;align-items:center;gap:8px;cursor:pointer;min-height:42px;padding:0 14px;border:1px solid var(--line);border-radius:9px;background:var(--surface);font-size:12px;font-weight:700}
+.reader-search-toggle>summary svg{color:var(--primary)}
+.reader-search-toggle[open]>summary{margin-bottom:12px}
+.hsa-quiz-panel .voice-new-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr))}
+.hsa-quiz-panel progress{appearance:none;display:block;width:100%;height:8px;border:0;border-radius:4px;overflow:hidden;background:var(--surface-alt)}
+.hsa-quiz-panel progress::-webkit-progress-bar{background:var(--surface-alt)}
+.hsa-quiz-panel progress::-webkit-progress-value{background:var(--primary)}
+.hsa-quiz-panel progress::-moz-progress-bar{background:var(--primary)}
+.quiz-result{line-height:1.9}.quiz-result.is-correct>strong{color:var(--primary)}.quiz-result.is-wrong>strong{color:#b3402f}
+:root[data-theme="dark"] .quiz-result.is-wrong>strong{color:#f0a093}
+@media(max-width:720px){.paragraph-heading:has(.text-view-switch){flex-wrap:wrap;gap:12px}.text-view-switch{width:100%}.text-view-switch button{flex:1;min-height:40px}}
+.staff-profile-facts+.form-stack{padding:4px 20px 20px}
+@media(max-width:720px){
+ .accounts-panel .section-bar{flex-wrap:wrap;gap:10px}
+ .accounts-panel .section-bar>div:first-child,.accounts-panel .section-bar .search-wrap{flex:1 0 100%;width:100%}
+ .accounts-panel .section-bar .search-wrap input{width:100%}
+ .academic-review-filters{flex-wrap:wrap}.academic-review-filters>*{flex:1 0 100%;width:100%}
+}

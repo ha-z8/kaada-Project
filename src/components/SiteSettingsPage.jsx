@@ -154,7 +154,7 @@ export default function SiteSettingsPage({settings=DEFAULT_SITE_SETTINGS,onSaved
   try{
    const path=await uploadTeamAvatar(file);
    setDraft(prev=>({...prev,team:prev.team.map(p=>p.id===memberId?{...p,avatarPath:path}:p)}));
-   setPhotoStatus({memberId,message:'نجح رفع الصورة. اضغط «حفظ ونشر التعديلات» لاعتمادها للزوار.',error:false});
+   setPhotoStatus({memberId,message:'نجح رفع الصورة. اضغط «حفظ التعديلات» لاعتمادها.',error:false});
   }catch(error){setPhotoStatus({memberId,message:error?.message||'تعذّر رفع الصورة. تحقق من الصيغة والصلاحيات وحاول مجددًا.',error:true})}
   finally{setUploadingMemberId(null)}
  };
@@ -488,9 +488,9 @@ export default function SiteSettingsPage({settings=DEFAULT_SITE_SETTINGS,onSaved
    {!isSiteOwner&&permissionError&&<p className="inline-alert" role="alert">{permissionError}</p>}
    {message&&<p className="inline-alert" role="status">{message}</p>}
    <div className="settings-save-actions">
-    <span><Info size={17}/> التعديلات تُحفظ في قاعدة البيانات وتظهر لجميع المستخدمين. يمكنك معاينتها أولًا.</span>
+    <span><Info size={17}/> التعديلات تُحفظ وتظهر في هذا المتصفح فقط. يمكنك معاينتها أولًا.</span>
     <div><button type="button" className="outline-btn" disabled={!!uploadingMemberId} onClick={()=>{setPreview(true);setMessage('')}}><Eye size={18}/> معاينة الصفحة</button>
-    <button className="primary-btn" disabled={busy||demo||!!uploadingMemberId}>{busy?<HsaLoader size={17}/>:<Save size={17}/>} حفظ ونشر التعديلات</button></div>
+    <button className="primary-btn" disabled={busy||demo||!!uploadingMemberId}>{busy?<HsaLoader size={17}/>:<Save size={17}/>} حفظ التعديلات</button></div>
    </div>
   </form>
  </div>;
