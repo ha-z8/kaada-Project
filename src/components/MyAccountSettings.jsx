@@ -2,11 +2,12 @@ import HsaLoader from './HsaLoader.jsx';
 import {useNotice} from '../lib/notifications.js';
 import {useState} from 'react';
 import {CalendarDays,Check,CheckCircle2,Eye,EyeOff,KeyRound,LockKeyhole,ShieldCheck,UserRound} from 'lucide-react';
-import {supabase} from '../lib/supabase.js';
+import {localDb} from '../lib/localDb.js';
 import AvatarPicker from './AvatarPicker.jsx';
 import AccountAvatar from './AccountAvatar.jsx';
 
 export default function MyAccountSettings({profile,role,teamPhotos=[],onAvatarUpdated}){
+ const [newUsername,setNewUsername]=useState(profile?.username||''),[newDisplay,setNewDisplay]=useState(profile?.display_name||'');
  const [password,setPassword]=useState('');
  const [confirm,setConfirm]=useState('');
  const [showPassword,setShowPassword]=useState(false);
@@ -20,7 +21,7 @@ export default function MyAccountSettings({profile,role,teamPhotos=[],onAvatarUp
  const match=password.length>=8&&password===confirm;
  const setAvatar=async path=>{
    if(!profile?.user_id)throw Error('تعذّر تحديد حسابك. أعد تسجيل الدخول.');
-   const {data,error}=await supabase.from('user_profiles').update({avatar_path:path})
+   const {data,error}=await localDb.from('user_profiles').update({avatar_path:path})
     .eq('user_id',profile.user_id).select('avatar_path').single();
    if(error)throw Error('تعذّر حفظ الصورة في حسابك: '+error.message);
    onAvatarUpdated?.({...profile,avatar_path:data.avatar_path});
@@ -31,7 +32,7 @@ export default function MyAccountSettings({profile,role,teamPhotos=[],onAvatarUp
   if(password!==confirm)return setMessage('كلمتا المرور غير متطابقتين.');
   setBusy(true);
   try{
-   const {error}=await supabase.auth.updateUser({password});
+   const {error}=await localDb.auth.updateUser({password});
    if(error)throw error;
    setPassword('');setConfirm('');setSuccess(true);
    setMessage('تم تحديث كلمة المرور بنجاح.');
@@ -59,7 +60,7 @@ export default function MyAccountSettings({profile,role,teamPhotos=[],onAvatarUp
      <div><ShieldCheck size={17}/><span>نوع الصلاحية</span><strong>{label}</strong></div>
      <div><CalendarDays size={17}/><span>تاريخ إنشاء الحساب</span><strong>{profile?.created_at?new Date(profile.created_at).toLocaleDateString('ar-SA'):'—'}</strong></div>
     </div>
-    <div className="staff-profile-hint"><LockKeyhole size={16}/> تغيير الاسم أو الصلاحيات يتم من إدارة الحسابات لدى المشرف.</div>
+    <form className="form-stack" onSubmit={async e=>{e.preventDefault();setBusy(true);setSuccess(false);try{const next=await localDb.updateOwnProfile({username:newUsername,display_name:newDisplay});onAvatarUpdated?.(next);setSuccess(true);setMessage('تم تحديث بيانات الحساب.');}catch(error){setMessage(error.message);}finally{setBusy(false)}}}><label>اسم العرض<input required value={newDisplay} onChange={e=>setNewDisplay(e.target.value)}/></label><label>اسم المستخدم<input required dir="ltr" value={newUsername} onChange={e=>setNewUsername(e.target.value)}/></label><button className="outline-btn" disabled={busy}>حفظ بيانات الحساب</button></form>
    </section>
    <section className="staff-security-panel">
     <div className="staff-security-head"><span><KeyRound size={22}/></span><div>

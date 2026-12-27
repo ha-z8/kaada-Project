@@ -13,7 +13,7 @@ import {
   Settings2, ShieldCheck, SkipBack, SkipForward, Sparkles, Square, Sun, Upload,
   Volume2, X, AlertTriangle, LockKeyhole, Trash2, UserRound, SlidersHorizontal, ArrowRight, Eye, EyeOff
 } from 'lucide-react';
-import { configured, supabase } from './lib/supabase.js';
+import { configured, localDb } from './lib/localDb.js';
 import { extractText, splitIntoSections, detectChapters, extractPdfStudy, supportedImportType } from './lib/import.js';
 import { speechParts, speakAdaptiveParts as speakParts, compatibleVoiceGroups, readPreparedVoiceFlags, PREPARED_VOICE_EVENT, VOICE_FALLBACK_EVENT, stopSpeech, pauseSpeech, resumeSpeech, sourceLanguage, getAvailableVoices, retryOnlineVoices, voiceTestText, unlockSpeechAudio, ONLINE_VOICE_UNAVAILABLE_EVENT } from './lib/speech.js';
 import LocalStudyPage from './components/LocalStudyPage.jsx';
@@ -88,11 +88,11 @@ function AuthScreen({onBack,site}){
     e.preventDefault();setBusy(true);setMessage('');
     try{
       const email=usernameLoginEmail(normalizeUsername(username));
-      const {data,error}=await supabase.auth.signInWithPassword({email,password});
+      const {data,error}=await localDb.auth.signInWithPassword({email,password});
       if(error)throw Error('اسم المستخدم أو كلمة المرور غير صحيح.');
       const staffRole=await api.loadMyRole(data?.user?.id);
       if(!['admin','teacher'].includes(staffRole)){
-       await supabase.auth.signOut();
+       await localDb.auth.signOut();
        throw Error('الدخول مخصّص للمشرفين وأعضاء هيئة التدريس فقط.');
       }
       setPassword('');notifyUser('تم تسجيل الدخول بنجاح.','success');onBack();
@@ -253,16 +253,16 @@ export default function App() {
     const bootstrapTimeout=setTimeout(()=>{
       if(mounted)setBooting(false);
     },5000);
-    if(navigator.onLine===false)setBooting(false);
-    supabase.auth.getSession().then(async({data})=>{
+    if(false)setBooting(false);
+    localDb.auth.getSession().then(async({data})=>{
       if(!mounted)return;
-      if(navigator.onLine===false){
+      if(false){
        setSession(data?.session?.user||null);
        setBooting(false);
        return;
       }
       try{
-       const result=await supabase.auth.getUser();
+       const result=await localDb.auth.getUser();
        const safeUser=result.error&&isOfflineNetworkError(result.error)
         ?data?.session?.user:null;
        if(mounted){setSession(safeUser||result.data?.user||null);setBooting(false)}
@@ -270,7 +270,7 @@ export default function App() {
        if(mounted){setSession(data?.session?.user||null);setBooting(false)}
       }
     }).catch(()=>{if(mounted)setBooting(false)});
-    const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,current)=>{
+    const {data:{subscription}}=localDb.auth.onAuthStateChange((_event,current)=>{
       if(!mounted)return;
       if(current?.user){setSession(current.user);setDemo(false)}
       else setSession(null);
@@ -281,14 +281,14 @@ export default function App() {
   const isAdmin=Boolean(session)&&role==='admin'&&!demo;
   const isTeacher=Boolean(session)&&role==='teacher'&&!demo;
   const isStaff=isAdmin||isTeacher;
-  useEffect(()=>{setIncidentContext(isAdmin,screen,rows=>supabase.from('platform_incidents').insert(rows));},[isAdmin,screen]);
+  useEffect(()=>{setIncidentContext(isAdmin,screen,rows=>localDb.from('platform_incidents').insert(rows));},[isAdmin,screen]);
   useEffect(()=>{if(!isAdmin&&screen==='incidents')setScreen('home')},[isAdmin,screen]);
   useEffect(()=>{const offline=()=>notifyUser('انقطع الاتصال بالإنترنت.','warning');const online=()=>notifyUser('عاد الاتصال بالإنترنت.','success');window.addEventListener('offline',offline);window.addEventListener('online',online);return()=>{window.removeEventListener('offline',offline);window.removeEventListener('online',online)}},[]);
   const canReview=isStaff;
   const isSiteOwner=isAdmin&&ownerAccess;
   const publicPages=siteSettings.publicPages;
   const [feedbackForm,setFeedbackForm]=useState(null);
-  useEffect(()=>{if(!supabase)return;let alive=true;const load=()=>{void loadPublicFeedbackForm().then(f=>{if(alive)setFeedbackForm(f)}).catch(()=>{if(alive)setFeedbackForm(null)});void syncFeedbackQueue().catch(()=>{});};load();const timer=setInterval(load,45000);window.addEventListener('focus',load);window.addEventListener('online',load);return()=>{alive=false;clearInterval(timer);window.removeEventListener('focus',load);window.removeEventListener('online',load)}},[session?.id,isAdmin]);
+  useEffect(()=>{if(!localDb)return;let alive=true;const load=()=>{void loadPublicFeedbackForm().then(f=>{if(alive)setFeedbackForm(f)}).catch(()=>{if(alive)setFeedbackForm(null)});void syncFeedbackQueue().catch(()=>{});};load();const timer=setInterval(load,45000);window.addEventListener('focus',load);window.addEventListener('online',load);return()=>{alive=false;clearInterval(timer);window.removeEventListener('focus',load);window.removeEventListener('online',load)}},[session?.id,isAdmin]);
   const feedbackChanged=f=>{setFeedbackForm(f?.published?f:null);void rememberPublicFeedbackForm(f);};
   const feedbackVisible=Boolean(feedbackForm?.published);
   const publicAllowed=page=>page==='feedback'?feedbackVisible:page==='feedback-admin'?isAdmin:isStaff||publicPages.includes(page);
@@ -304,7 +304,7 @@ export default function App() {
   useEffect(()=>{
     if(!session?.id||demo){setRole('user');return;}
     let active=true;
-    const refreshRole=()=>api.loadMyRole(session.id).then(next=>{if(active){setRole(next);if(next!=='admin'){void removeOfflineSnapshot('feedback:staff:'+session.id).catch(()=>{});void removeOfflineSnapshot('feedback:staff-draft:'+session.id).catch(()=>{});}if(!['admin','teacher'].includes(next))void supabase.auth.signOut();}}).catch(e=>{if(active)setError(shortError(e))});
+    const refreshRole=()=>api.loadMyRole(session.id).then(next=>{if(active){setRole(next);if(next!=='admin'){void removeOfflineSnapshot('feedback:staff:'+session.id).catch(()=>{});void removeOfflineSnapshot('feedback:staff-draft:'+session.id).catch(()=>{});}if(!['admin','teacher'].includes(next))void localDb.auth.signOut();}}).catch(e=>{if(active)setError(shortError(e))});
     void refreshRole();window.addEventListener('online',refreshRole);
     return()=>{active=false;window.removeEventListener('online',refreshRole)};
   },[session?.id,demo]);
@@ -324,7 +324,7 @@ export default function App() {
     }).catch(async e=>{
      const cached=await readOfflineSnapshot('profile:'+session.id).catch(()=>null);
      if(active&&cached)setProfile(cached);
-     else if(active&&navigator.onLine!==false)setError(shortError(e));
+     else if(active&&true)setError(shortError(e));
     });
     return()=>{active=false};
   },[session?.id,demo]);
@@ -342,7 +342,7 @@ export default function App() {
   useEffect(()=>{
    // Warm every authorised, actively displayed dataset while online. An
    // administrator should not have to visit each screen before disconnecting.
-   if(!isStaff||!session?.id||demo||navigator.onLine===false)return;
+   if(!isStaff||!session?.id||demo||false)return;
    const tasks=[
     getMyProfile(session.id),
     loadSiteEditPermissions(),
@@ -375,7 +375,7 @@ export default function App() {
 
   useEffect(()=>{document.title=siteSettings.siteName+' — المنصة التعليمية'},[siteSettings.siteName]);
   useEffect(()=>{
-    if(navigator.onLine===false||!('caches' in window))return;
+    if(false||!('caches' in window))return;
     let cancelled=false;
     const prefetch=async()=>{
       try{
@@ -422,7 +422,7 @@ export default function App() {
     let alive=true;
     loadSiteSettings().then(settings=>{if(alive){setSiteSettings(settings);setSiteSettingsError('');setScreen(current=>current==='home'?settings.homePage:current)}})
       .catch(error=>{if(alive)setSiteSettingsError(
-       navigator.onLine===false?'إعدادات المنصة غير محفوظة على هذا الجهاز بعد؛ اتصل بالإنترنت لتحميلها.':
+       false?'إعدادات المنصة غير محفوظة على هذا الجهاز بعد؛ اتصل بالإنترنت لتحميلها.':
        'تعذّر تحميل الإعدادات: '+shortError(error)
       )});
     return()=>{alive=false};
@@ -508,7 +508,7 @@ export default function App() {
     const resumed=list[resumeIndex];
     const preferred=p?.audio_track||'mixed';
     setTrack(targetSectionId?(speechParts(resumed,explainMode,'explain').length?explainMode:speechParts(resumed,'ar','explain').length?'ar':'en'):(speechParts(resumed,preferred,'read').length?preferred:(sourceLanguage(resumed?.content_en)==='ar'?'ar':'en')));
-    setPurpose(targetSectionId?'explain':'read');
+    setPurpose('read');
     setSpeed(Number(p?.speed||1));
     // Opening the lesson counts as starting it, even before navigating to another paragraph.
     if(resumed?.id&&!demo){
@@ -643,7 +643,7 @@ export default function App() {
       let queued=false;
       let subject;
       if(demo)subject={id:makeId(),title:subjectTitle.trim(),description:''};
-      else if(navigator.onLine===false){
+      else if(false){
        subject={id:crypto.randomUUID(),title:subjectTitle.trim(),description:''};
        await queueOfflineEdit({userId:session.id,entity:'subjects:create',recordId:subject.id,
         patch:{title:subject.title,description:subject.description},base:{}});
@@ -678,14 +678,14 @@ export default function App() {
   };
   const requestLibraryDelete=(kind,ids,scope=null)=>{
     if(!isAdmin||demo||saving)return;
-    if(navigator.onLine===false)return setError('الحذف النهائي يتطلب اتصالًا بالإنترنت.');
+    if(false)return setError('الحذف النهائي يتطلب اتصالًا بالإنترنت.');
     const rows=kind==='subjects'?library.subjects:library.lessons.filter(l=>l.subject_id===scope);
     const chosen=selectedLibraryIds(ids,rows);if(!chosen.length)return;
     setLibraryDelete({kind,ids:chosen,scope,names:rows.filter(r=>chosen.includes(r.id)).map(r=>r.title),counts:librarySelectionCount(library,kind,chosen)});
   };
   const confirmLibraryDelete=async()=>{
     if(!isAdmin||!libraryDelete||libraryDeleteLock.current)return;
-    if(navigator.onLine===false)return setError('الحذف النهائي يتطلب اتصالًا بالإنترنت.');
+    if(false)return setError('الحذف النهائي يتطلب اتصالًا بالإنترنت.');
     const target=libraryDelete;libraryDeleteLock.current=true;setSaving(true);
     try{
       const deleted=await api.deleteLibraryItems(target.kind,target.ids,target.scope);
@@ -787,7 +787,7 @@ export default function App() {
       // Pass 2: prepare bilingual explanations only after the entire lesson
       // has its English/Arabic text pairs. The original translation is never
       // replaced by the separate explanatory model.
-      if(options.explain){
+      if(false){
         phase='explanation';done=0;showProgress();
         for(const section of sections){
           if(jobId!==generationJobRef.current)return;
@@ -831,7 +831,7 @@ export default function App() {
   };
   const saveImport = async()=>{
     if(!isAdmin)return setError('الاستيراد متاح للمشرف فقط.');
-    if(navigator.onLine===false)return setError(
+    if(false)return setError(
      'يتطلب نشر الدرس اتصالًا بالإنترنت.'
     );
     if(!draft?.title.trim()||!draft.subject_id)return setError('أضف مادة أولًا وحدد عنوانًا للدرس.');
@@ -867,17 +867,17 @@ export default function App() {
       stop();
       setPurpose('read');setTrack(sourceLanguage(chapters[0]?.sections[0])==='ar'?'ar':'mixed');setScreen('reader');
       notify(!count?'حُفظ المستند الأصلي. صفحاته لا تحتوي نصًا قابلًا للاستخراج.':shouldGenerate
-        ? 'حُفظت الدروس بمقاطع قصيرة مترابطة. بدأت ترجمة جميع المقاطع أولًا، ثم سيُجهّز الشرح باللغتين.'
+        ? 'حُفظت الدروس بمقاطع قصيرة مترابطة. بدأت ترجمة جميع المقاطع على الجهاز.'
         : 'حُفظت الدروس بمقاطع قصيرة. يمكنك الاستماع إلى النص الأصلي، وتحتاج القراءة المدمجة إلى ترجمة عربية لكل مقطع.');
       if(shouldGenerate) void automaticallyGenerateCourse(createdLessons.map(l=>l.id),studyLevel,{
-        translate:draft.autoTranslate!==false,explain:draft.autoExplain!==false,replace:false,
+        translate:draft.autoTranslate!==false,explain:false,replace:false,
       });
       
     }catch(e){setError(shortError(e))}finally{setSaving(false)}
   };
   const translateCurrent = async()=>{
     if(!isAdmin||!current)return;
-    if(navigator.onLine===false)return setError('الترجمة الآلية تحتاج الإنترنت؛ عدّل النص والترجمة يدويًا وسيُحفظان محليًا.');
+    if(false)return setError('الترجمة الآلية تحتاج الإنترنت؛ عدّل النص والترجمة يدويًا وسيُحفظان محليًا.');
     if(!aiReadiness.ready)return setError('تعذر الاتصال بخدمة الترجمة العلمية.');
 
     setProcessing(true);
@@ -951,12 +951,12 @@ export default function App() {
         if(result.status==='queued')notify('حُفظت الترجمة والشرح محليًا وستُزامن بعد الاتصال.');
       }
       setGeneratedDraft(false);setTranslationWarnings([]);setDialog('');
-      if(navigator.onLine!==false)notify('تم حفظ الترجمة والشرح، ويمكن الآن الاستماع إلى النص المعدّل.');
+      if(true)notify('تم حفظ الترجمة والشرح، ويمكن الآن الاستماع إلى النص المعدّل.');
     }catch(e){setError(shortError(e))}finally{setSaving(false)}
   };
   const processTranslation = async()=>{
     if(!isAdmin)return setError('المشرف فقط يستطيع توليد شرح للمادة المشتركة.');
-    if(navigator.onLine===false)return setError('التوليد الذكي يحتاج الإنترنت؛ يمكنك تعديل الشرح يدويًا وحفظه محليًا.');
+    if(false)return setError('التوليد الذكي يحتاج الإنترنت؛ يمكنك تعديل الشرح يدويًا وحفظه محليًا.');
     if(demo || !configured || !session) {
       setError('التوليد التلقائي غير متاح حاليًا. يمكنك كتابة الشرح يدويًا.');
       return;
@@ -990,7 +990,7 @@ export default function App() {
   const handleAudioFile = async(e,targetTrack)=>{
     const file=e.target.files?.[0];e.target.value='';
     if(!isAdmin||!file||!current||demo)return;
-    if(navigator.onLine===false)return setError('رفع التسجيلات يحتاج اتصالًا بالخادم؛ احتفظ بالملف على جهازك.');
+    if(false)return setError('رفع التسجيلات يحتاج اتصالًا بالخادم؛ احتفظ بالملف على جهازك.');
     if(!file.type.startsWith('audio/'))return setError('الملف يجب أن يكون صوتيًا.');
     setSaving(true);
     try{await api.uploadAudio(current,targetTrack,file,session.id);await refresh();notify('تم حفظ الملف الصوتي الخاص بهذا المسار.')}
@@ -999,7 +999,7 @@ export default function App() {
   const logout=async()=>{
     generationJobRef.current+=1;stop();
     const oldUserId=session?.id;
-    if(configured&&!demo)await supabase.auth.signOut({scope:'local'}).catch(()=>{});
+    if(configured&&!demo)await localDb.auth.signOut({scope:'local'}).catch(()=>{});
     if(oldUserId)await clearStaffSnapshots(oldUserId).catch(()=>{});
     setSession(null);setRole('user');setProfile(null);setDemo(false);setStaffLogin(false);setLibraryDelete(null);setDialog('');setScreen(siteSettings.homePage);
   };
@@ -1122,16 +1122,16 @@ export default function App() {
         {publicAllowed('reader')&&screen==='reader'&&activeLesson&&<>
           <div className="reader-breadcrumb"><button onClick={()=>setScreen('home')}>المواد الدراسية</button><ChevronLeft size={15}/><span>{parentTitle(library,activeLesson.subject_id)}</span><ChevronLeft size={15}/><strong dir="auto">{activeLesson.title}</strong></div>
           <div className="reader-top">
-            <div><div className="eyebrow">وضع المذاكرة <span className="small-circle"/> {parentTitle(library,activeLesson.subject_id)}</div><h1 dir="auto">{activeLesson.title}</h1><p>اقرأ المنهج الأصلي واستمع إليه، أو افتح الشرح.</p></div>
+            <div><div className="eyebrow">وضع المذاكرة <span className="small-circle"/> {parentTitle(library,activeLesson.subject_id)}</div><h1 dir="auto">{activeLesson.title}</h1><p>اقرأ المنهج الأصلي واستمع إليه، أو راجع النص والترجمة.</p></div>
             {canReview&&<button className="outline-btn curriculum-settings-trigger" onClick={()=>setDialog('lesson-settings')}><Settings2 size={17}/> إعدادات الشابتر</button>}
           </div>
           <div className="document-mode-tabs segmented" role="group" aria-label="طريقة عرض المنهج">
             <button className={documentMode==='original'?'is-active':''} onClick={()=>{stop();setDocumentMode('original')}}>المنهج الأصلي</button>
-            <button className={documentMode==='sections'?'is-active':''} onClick={()=>{stop();setPurpose('explain');setTrack(explainMode);setDocumentMode('sections')}}>الشرح</button>
+            <button className={documentMode==='sections'?'is-active':''} onClick={()=>{stop();setPurpose('read');setTrack('mixed');setDocumentMode('sections')}}>النص والترجمة</button>
             {canReview&&<button className={documentMode==='review'?'is-active':''} onClick={()=>{stop();setDocumentMode('review')}}>التدقيق والاعتماد</button>}
           </div>
-          {documentMode==='review'&&canReview?<AcademicReviewCenter key={activeLesson.id} sections={activeSections} onSave={async(id,patch)=>{const base=library.sections.find(s=>s.id===id);if(!base)throw Error('لم تعد الفقرة موجودة.');const changed=Object.fromEntries(Object.entries(patch).filter(([key,value])=>JSON.stringify(base[key]??null)!==JSON.stringify(value??null)));if(!Object.keys(changed).length)return {status:'applied'};let result;if(Object.hasOwn(changed,'english_reviewed_at')){if(navigator.onLine===false)throw Error('اعتماد النص الأصلي يتطلب اتصالًا بالإنترنت. يمكنك حفظ بقية التعديلات دون تغيير حالة الاعتماد.');await api.saveAcademicReview(id,changed);result={status:'applied'};}else result=await saveOrQueueEdit({userId:session?.id,entity:'sections',recordId:id,patch:changed,base,send:()=>api.saveAcademicReview(id,changed)});if(result.status==='queued')setLibrary(prev=>({...prev,sections:prev.sections.map(s=>s.id===id?{...s,...patch,offline_pending:true}:s)}));else await refresh();return result;}} onDelete={!demo?async id=>{if(!canReview)throw Error('لا تملك صلاحية حذف الفقرات.');await api.deleteAcademicSection(id);await refresh();}:undefined} onTranslate={isAdmin&&!demo?api.translateSection:undefined} onOriginal={()=>setDocumentMode('original')}/>:documentMode==='original'?<OriginalDocumentReader key={activeLesson.id+':'+(session?.id||'public')} lesson={activeLesson} sections={activeSections} userId={isStaff?session?.id:null} isAdmin={isAdmin&&!demo}
-            speed={speed} volume={listeningVolume} voices={{ar:effectiveArVoice,en:effectiveEnVoice}} voiceGroups={{ar:arVoiceGroups,en:enVoiceGroups}} onSpeedChange={setAudioSpeed} onVoiceChange={(lang,id)=>lang==='ar'?setSelectedArVoice(id):setSelectedEnVoice(id)} onVolumeChange={setListeningVolume} onRefreshVoices={()=>{void import('./lib/speech.js').then(m=>m.refreshPreparedVoices()).catch(()=>{})}} onSections={()=>{stop();setPurpose('explain');setTrack(explainMode);setDocumentMode('sections')}} onExplain={id=>{const found=library.sections.find(s=>s.id===id);if(found)openLesson(found.lesson_id,id)}} onTranslateMissing={isAdmin&&!demo?()=>{setConsent(false);setBulkIncludeExplanations(false);setBulkReplaceTranslation(false);setDialog('generate-lesson')}:undefined}/>:<>
+          {documentMode==='review'&&canReview?<AcademicReviewCenter key={activeLesson.id} sections={activeSections} onSave={async(id,patch)=>{const base=library.sections.find(s=>s.id===id);if(!base)throw Error('لم تعد الفقرة موجودة.');const changed=Object.fromEntries(Object.entries(patch).filter(([key,value])=>JSON.stringify(base[key]??null)!==JSON.stringify(value??null)));if(!Object.keys(changed).length)return {status:'applied'};let result;if(Object.hasOwn(changed,'english_reviewed_at')){if(false)throw Error('اعتماد النص الأصلي يتطلب اتصالًا بالإنترنت. يمكنك حفظ بقية التعديلات دون تغيير حالة الاعتماد.');await api.saveAcademicReview(id,changed);result={status:'applied'};}else result=await saveOrQueueEdit({userId:session?.id,entity:'sections',recordId:id,patch:changed,base,send:()=>api.saveAcademicReview(id,changed)});if(result.status==='queued')setLibrary(prev=>({...prev,sections:prev.sections.map(s=>s.id===id?{...s,...patch,offline_pending:true}:s)}));else await refresh();return result;}} onDelete={!demo?async id=>{if(!canReview)throw Error('لا تملك صلاحية حذف الفقرات.');await api.deleteAcademicSection(id);await refresh();}:undefined} onTranslate={isAdmin&&!demo?api.translateSection:undefined} onOriginal={()=>setDocumentMode('original')}/>:documentMode==='original'?<OriginalDocumentReader key={activeLesson.id+':'+(session?.id||'public')} lesson={activeLesson} sections={activeSections} userId={isStaff?session?.id:null} isAdmin={isAdmin&&!demo}
+            speed={speed} volume={listeningVolume} voices={{ar:effectiveArVoice,en:effectiveEnVoice}} voiceGroups={{ar:arVoiceGroups,en:enVoiceGroups}} onSpeedChange={setAudioSpeed} onVoiceChange={(lang,id)=>lang==='ar'?setSelectedArVoice(id):setSelectedEnVoice(id)} onVolumeChange={setListeningVolume} onRefreshVoices={()=>{void import('./lib/speech.js').then(m=>m.refreshPreparedVoices()).catch(()=>{})}} onSections={()=>{stop();setPurpose('read');setTrack('mixed');setDocumentMode('sections')}} onExplain={undefined} onTranslateMissing={isAdmin&&!demo?()=>{setConsent(false);setBulkIncludeExplanations(false);setBulkReplaceTranslation(false);setDialog('generate-lesson')}:undefined}/>:<>
           <ReaderAdvancedSearch library={library} activeLessonId={lessonId}
            onOpenResult={(targetLessonId,targetSectionId)=>{
             openLesson(targetLessonId,targetSectionId);
@@ -1143,40 +1143,12 @@ export default function App() {
             <div className="reading-column">
               {current?<div className="reading-paper">
                 <div className="paragraph-heading">
-                  <div><span className="paragraph-label">{'المقطع '+(sectionIndex+1)+' من '+activeSections.length}</span><h2>شرح المقطع</h2></div>
+                  <div><span className="paragraph-label">{'المقطع '+(sectionIndex+1)+' من '+activeSections.length}</span><h2>النص والترجمة</h2></div>
                   <div className="paragraph-marker"><BookOpen size={21}/></div>
                 </div>
-                <section className="study-step explanation-step">
-                  <header className="study-step-header">
-                    <span className="study-step-number second-step"><BookOpen size={16}/></span>
-                    <div><h3>الشرح المبسّط</h3><p>{current.source_page?'صفحة '+current.source_page+' من المنهج':'شرح الفكرة الأساسية'}</p></div>
-                  </header>
-                  {current?.processed_at&&!current?.reviewed_at&&<p className="ai-review-warning"><AlertTriangle size={15}/> شرح أولي غير معتمد.{canReview&&<button onClick={editSection}>مراجعة وتعديل</button>}</p>}
-                  <div className="explain-languages" role="group" aria-label="لغة الشرح">
-                    {[['ar','شرح بالعربية'],['mixed','إنجليزي ثم عربي'],['en','English']].map(([val,name])=>
-                      <button key={val} className={explainMode===val?'explain-active':''} onClick={()=>setExplainMode(val)}>{name}</button>
-                    )}
-                  </div>
-                  {explanationText?.trim()
-                    ? <div className="explain-body" dir={explainMode==='en'?'ltr':'rtl'}>
-                        {explainMode==='mixed'?<div className="paired-explanation">
-                          <div className="paired-text-part" dir="ltr"><strong><span>1</span> English explanation</strong><p>{current.explanation_en}</p></div>
-                          <div className="paired-text-part" dir="rtl"><strong><span>2</span> الشرح بالعربية</strong><p>{current.explanation_ar}</p></div>
-                        </div>:<p>{explanationText}</p>}
-                        <div className="explain-actions" dir="rtl">
-                          <button className="primary-btn" onClick={()=>play(explainMode,'explain')}><Headphones size={16}/> استمع للشرح {explainMode==='en'?'بالإنجليزية':explainMode==='ar'?'بالعربية':'باللغتين'}</button>
-                          {canReview&&<button className="outline-btn" onClick={editSection}><Pencil size={15}/> تعديل الشرح</button>}
-                        </div>
-                      </div>
-                    : <div className="missing-explanation">
-                        <div><Info size={18}/><strong>لا يوجد شرح بهذا المسار حتى الآن</strong></div>
-                        <p>{canReview?'أضف الشرح أو راجع المحتوى المتوفر.':'لم يكتمل شرح هذه الفقرة بعد. يمكنك متابعة المنهج الأصلي.'}</p>
-                        <div className="missing-actions">
-                          {isAdmin?<><button className="primary-btn" onClick={()=>{setConsent(false);setDialog('generate')}}><Sparkles size={16}/> إعداد شرح وترجمة</button><button className="outline-btn" onClick={editSection}><Pencil size={16}/> إضافة شرح يدويًا</button></>:isTeacher?<button className="outline-btn" onClick={editSection}><Pencil size={16}/> تدقيق وإضافة شرح</button>:<span className="subtle">سيكون الشرح متاحًا بعد إضافته من هيئة التدريس.</span>}
-                        </div>
-                      </div>}
-                </section>
-                <details className="explanation-source"><summary>النص الأصلي للفقرة</summary><p dir="auto">{current.content_en}</p>{current.content_ar&&<p dir="rtl">{current.content_ar}</p>}<button className="outline-btn" onClick={()=>{stop();setDocumentMode('original')}}>فتح المنهج الأصلي</button></details><div className="reading-footer"><span>{current?.reviewed_at?'شرح معتمد':'راجع المنهج الأصلي للمصطلحات والأرقام.'}</span>{canReview&&<button onClick={editSection}><Pencil size={14}/> تعديل الشرح</button>}</div>
+                <section className="study-step"><header className="study-step-header"><span className="study-step-number"><BookOpen size={16}/></span><div><h3>الفقرة الأصلية</h3><p>{current.source_page?'صفحة '+current.source_page:'النص المستخرج من المنهج'}</p></div></header><p dir="auto" style={{whiteSpace:'pre-wrap'}}>{current.content_en}</p></section>
+                <section className="study-step"><header className="study-step-header"><span className="study-step-number"><Languages size={16}/></span><div><h3>الترجمة العربية</h3><p>{current.translation_reviewed_at?'معتمدة من هيئة التدريس':'تحتاج مراجعة'}</p></div></header><p dir="rtl" style={{whiteSpace:'pre-wrap'}}>{current.content_ar||'لم تُترجم الفقرة بعد.'}</p>{canReview&&<button className="outline-btn" onClick={editSection}><Pencil size={15}/> تعديل الترجمة</button>} {isAdmin&&!current.content_ar&&<button className="outline-btn" onClick={()=>setDialog('translate-one')}>ترجمة محلية</button>}</section>
+                <button className="primary-btn" onClick={()=>play(track,'read')}><Headphones size={16}/> استمع إلى النص</button>
               </div>:<div className="no-lessons"><p>لا توجد فقرات في هذا الدرس.</p></div>}
               <div className="navigation-card"><button className="outline-btn" disabled={sectionIndex===0} onClick={()=>changeSection(sectionIndex-1)}><ChevronRight size={17}/> السابقة</button>
                 <div className="navigation-progress"><div><span>تقدّمك في الدرس</span><strong>{percentage}%</strong></div><div className="progress-bar"><span style={{width:percentage+'%'}}/></div></div>
@@ -1185,9 +1157,9 @@ export default function App() {
             </div>
             <aside className="study-panel">
               <StudyAudioPanel current={current} sectionIndex={sectionIndex} sectionCount={activeSections.length}
-                purpose={'explain'} explanationOnly track={track} onPurposeChange={()=>setListenPurpose('explain')} onTrackChange={setAudioTrack}
+                purpose={'read'} explanationOnly={false} track={track} onPurposeChange={()=>setListenPurpose('read')} onTrackChange={setAudioTrack}
                 playing={playing} paused={paused} speakingLanguage={speakingLanguage} canPlayAudio={canPlayAudio} onlineVoiceMissing={onlineVoiceMissing}
-                onPlay={()=>play(track,'explain')} onStop={stop} onSectionChange={changeSection}
+                onPlay={()=>play(track,'read')} onStop={stop} onSectionChange={changeSection}
                 continueListening={continueListening} onContinueChange={value=>{stop();setContinueListening(value)}}
                 speed={speed} onSpeedChange={setAudioSpeed}
                 arVoices={arVoiceGroups} enVoices={enVoiceGroups} localVoices={installedVoices}
@@ -1200,12 +1172,12 @@ export default function App() {
                 recordingAvailable={Boolean(currentRecordedPath)} recordingUrl={recordingUrl}
                 recordingRef={recordingRef} onLoadRecording={loadRecording}/>
               <details className="chapters-panel chapters-collapsible">
-                <summary className="chapters-heading"><strong><BookOpen size={16}/> فقرات الشرح</strong><span>{activeSections.length} مقطع <ChevronRight size={15}/></span></summary>
+                <summary className="chapters-heading"><strong><BookOpen size={16}/> فقرات المنهج</strong><span>{activeSections.length} مقطع <ChevronRight size={15}/></span></summary>
                 <div className="paragraph-list">{activeSections.map((section,i)=><button key={section.id} className={'paragraph-link '+(i===sectionIndex?'paragraph-active':'')} onClick={()=>changeSection(i)}>
                   <span className="paragraph-no">{String(i+1).padStart(2,'0')}</span>
                    <span className="paragraph-preview"><strong>المقطع {i+1}</strong><small dir="auto">{section.content_en.slice(0,76)}{section.content_en.length>76?'…':''}</small></span>
-                   <span className={'paragraph-translation-state '+(section.explanation_ar?.trim()||section.explanation_en?.trim()?'translated':'untranslated')}>
-                     {section.explanation_ar?.trim()||section.explanation_en?.trim()?'شرح متاح':'قيد الإعداد'}
+                   <span className={'paragraph-translation-state '+(section.content_ar?.trim()?'translated':'untranslated')}>
+                     {section.content_ar?.trim()?'مترجمة':'قيد الترجمة'}
                    </span>{i===sectionIndex&&<span className="active-mini-dot"/>}
                 </button>)}</div>
               </details>
@@ -1222,7 +1194,7 @@ export default function App() {
       <div className="modal-body form-stack curriculum-settings">
        <div className="curriculum-overview"><div><span>الشابترات</span><strong>{editingSubjectStats.lessons}</strong></div><div><span>الفقرات</span><strong>{editingSubjectStats.total}</strong></div><div><span>بانتظار الترجمة</span><strong>{editingSubjectStats.missing}</strong></div><div><span>معتمدة</span><strong>{editingSubjectStats.percent}%</strong></div></div>
        <div className="segmented curriculum-tabs" role="group" aria-label="أقسام إعدادات المادة"><button className={subjectSettingsTab==='general'?'is-active':''} onClick={()=>setSubjectSettingsTab('general')}>بيانات المادة</button><button className={subjectSettingsTab==='content'?'is-active':''} onClick={()=>setSubjectSettingsTab('content')}>الشابترات المرتبطة</button>{isAdmin&&<button className={subjectSettingsTab==='danger'?'is-active':''} onClick={()=>setSubjectSettingsTab('danger')}>إدارة متقدمة</button>}</div>
-       {subjectSettingsTab==='general'&&<form className="form-stack" onSubmit={updateSubject}><section className="curriculum-setting-card"><h3><BookOpen size={18}/> المعلومات الأساسية</h3><label>اسم المادة<input required maxLength={120} value={subjectTitle} onChange={e=>setSubjectTitle(e.target.value)}/></label><label>الوصف بالعربية<textarea rows={4} dir="rtl" lang="ar" maxLength={650} value={descriptionAr} onChange={e=>setDescriptionAr(e.target.value)}/></label><label>Course description — English<textarea rows={4} dir="ltr" lang="en" maxLength={650} value={descriptionEn} onChange={e=>setDescriptionEn(e.target.value)}/></label>{isAdmin&&<button type="button" className="outline-btn" disabled={saving||descriptionBusy} onClick={async()=>{if(navigator.onLine===false)return setError('توليد وصف جديد يتطلب اتصالًا بالإنترنت. يمكنك تعديل الوصف المحفوظ محليًا.');if((descriptionAr.trim()||descriptionEn.trim())&&!window.confirm('إعداد وصف جديد باللغتين بدل الوصف الحالي؟'))return;setDescriptionBusy(true);try{const result=await api.generateSubjectDescription(editingSubjectId);setDescriptionAr(result.ar);setDescriptionEn(result.en);}catch(e){setError(shortError(e))}finally{setDescriptionBusy(false)}}}>{descriptionBusy?<HsaLoader size={16}/>:<Sparkles size={16}/>} {descriptionBusy?'جارٍ تحليل المنهج…':'توليد وصف أكاديمي باللغتين'}</button>}<p className="helper-text">يُصاغ وصف جديد من محتوى المناهج عبر خدمة الذكاء الاصطناعي، وليس اقتباسًا من الكتب. راجعه قبل الحفظ.</p></section><div className="modal-actions"><button type="button" className="outline-btn" onClick={()=>setDialog('')}>إلغاء</button><button className="primary-btn" disabled={saving||descriptionBusy}><Check size={16}/> حفظ بيانات المادة</button></div></form>}
+       {subjectSettingsTab==='general'&&<form className="form-stack" onSubmit={updateSubject}><section className="curriculum-setting-card"><h3><BookOpen size={18}/> المعلومات الأساسية</h3><label>اسم المادة<input required maxLength={120} value={subjectTitle} onChange={e=>setSubjectTitle(e.target.value)}/></label><label>الوصف بالعربية<textarea rows={4} dir="rtl" lang="ar" maxLength={650} value={descriptionAr} onChange={e=>setDescriptionAr(e.target.value)}/></label><label>Course description — English<textarea rows={4} dir="ltr" lang="en" maxLength={650} value={descriptionEn} onChange={e=>setDescriptionEn(e.target.value)}/></label>{isAdmin&&<button type="button" className="outline-btn" disabled={saving||descriptionBusy} onClick={async()=>{if(false)return setError('توليد وصف جديد يتطلب اتصالًا بالإنترنت. يمكنك تعديل الوصف المحفوظ محليًا.');if((descriptionAr.trim()||descriptionEn.trim())&&!window.confirm('إعداد وصف جديد باللغتين بدل الوصف الحالي؟'))return;setDescriptionBusy(true);try{const result=await api.generateSubjectDescription(editingSubjectId);setDescriptionAr(result.ar);setDescriptionEn(result.en);}catch(e){setError(shortError(e))}finally{setDescriptionBusy(false)}}}>{descriptionBusy?<HsaLoader size={16}/>:<Sparkles size={16}/>} {descriptionBusy?'جارٍ تحليل المنهج…':'توليد وصف أكاديمي باللغتين'}</button>}<p className="helper-text">يُبنى الوصف من عناوين الدروس ويُترجم على جهازك؛ راجعه قبل الحفظ.</p></section><div className="modal-actions"><button type="button" className="outline-btn" onClick={()=>setDialog('')}>إلغاء</button><button className="primary-btn" disabled={saving||descriptionBusy}><Check size={16}/> حفظ بيانات المادة</button></div></form>}
        {subjectSettingsTab==='content'&&<section className="curriculum-setting-card"><h3><FolderOpen size={18}/> الشابترات المرتبطة</h3>{library.lessons.filter(l=>l.subject_id===editingSubjectId).map(l=><div className="curriculum-lesson-row" key={l.id}><div><strong dir="auto">{l.title}</strong><small>{library.sections.filter(s=>s.lesson_id===l.id).length} فقرة · {l.is_published?'منشور':'مخفي'}</small></div><button className="outline-btn" onClick={()=>startChapterSettings(l)}>إعدادات الشابتر <ChevronLeft size={15}/></button></div>)}{!editingSubjectStats.lessons&&<p className="helper-text">لم يُرفع منهج لهذه المادة بعد.</p>}{isAdmin&&<button className="primary-btn" onClick={()=>{setSubjectId(editingSubjectId);startImport()}}><Upload size={16}/> استيراد شابتر</button>}</section>}
        {subjectSettingsTab==='danger'&&isAdmin&&<section className="curriculum-setting-card curriculum-danger"><h3><Trash2 size={18}/> حذف المادة</h3><p>حذف المادة يؤدي إلى حذف جميع دروسها وفقراتها نهائيًا. يتطلب اتصالًا بالإنترنت.</p><button className="outline-btn danger-btn" disabled={saving} onClick={()=>requestLibraryDelete('subjects',[editingSubjectId])}>حذف المادة نهائيًا</button></section>}
       </div>
@@ -1257,7 +1229,7 @@ export default function App() {
         </select></label>
         <label className="upload-zone"><input type="file" accept=".pdf,.docx,.txt,.md" onChange={selectFile} disabled={saving} aria-label="اختيار ملف دراسي"/>{saving?<HsaLoader size={36}/>:<Upload size={28}/>}<strong>{saving?'جاري استخراج المحتوى...':'اختر ملف PDF أو Word أو TXT أو MD'}</strong><small>الملف يُفحص على جهازك أولًا، ثم تُراجع الفقرات قبل الحفظ</small></label>
         <div className="import-toolbar"><button type="button" className="outline-btn" onClick={()=>{
-          setDraft({file:null,title:'درس جديد',text:'',autoChapters:false,autoTranslate:true,autoExplain:true,aiConsent:false,subject_id:subjectId||library.subjects[0]?.id});
+          setDraft({file:null,title:'درس جديد',text:'',autoChapters:false,autoTranslate:true,autoExplain:false,aiConsent:false,subject_id:subjectId||library.subjects[0]?.id});
           setImportWarnings([]);
         }}><Pencil size={15}/> كتابة أو لصق نص بدل رفع ملف</button></div>
         {draft&&<>{draft.fromLessonId&&<div className="short-copy-banner"><BookOpen size={18}/><span><strong>تجهيز نسخة بمقاطع قصيرة</strong> — سيبقى الدرس الأصلي وتعديلاته كما هي. راجع المقاطع أدناه قبل الحفظ.</span></div>}
@@ -1267,14 +1239,13 @@ export default function App() {
           {draft.pdfStudy&&<p className="helper-text">{draft.pdfStudy.totalPages} صفحة · تُحفظ كل فقرة مرتبطة بصفحتها.</p>}
           <section className="curriculum-setting-card"><h3><Sparkles size={18}/> وصف المادة تلقائيًا</h3>{importHasContent?<><p className="curriculum-description-preview">ستُصاغ نبذة أكاديمية أصلية بالعربية والإنجليزية بعد حفظ المنهج، باستخدام خدمة التوليد الحالية.</p><label className="checkbox-line"><input type="checkbox" checked={shouldUpdateDescription} disabled={saving} onChange={e=>setSubjectDescriptionAuto(e.target.checked)}/> {importSubject?.description?.trim()?"تحديث وصف المادة باللغتين":"توليد وصف باللغتين عند حفظ المنهج"}</label></>:<p className="helper-text">لم يُستخرج نص كافٍ لتوليد وصف موثوق.</p>}</section><section className="auto-explanation-box">
             <div className="auto-explanation-title"><Languages size={18}/><strong>ترجمة علمية تلقائية مع الشرح</strong></div>
-            <p>بعد رفع الملف، يُقسّم النص إلى مقاطع قصيرة متصلة بالمعنى وتُترجم جميع المقاطع إلى العربية تلقائيًا، مع الاحتفاظ بالنص الإنجليزي حرفيًا وبترتيبه. بعد اكتمال الترجمة يبدأ إعداد الشرح باللغتين. في الوضع المدمج تسمع كل مقطع إنجليزيًا، ثم ترجمته العربية مباشرة، ثم المقطع التالي. الترجمات الآلية تحتاج مراجعة للمصطلحات العلمية.</p>
+            <p>بعد رفع الملف، يُقسّم النص إلى مقاطع قصيرة متصلة بالمعنى وتُترجم جميع المقاطع إلى العربية تلقائيًا، مع الاحتفاظ بالنص الإنجليزي حرفيًا وبترتيبه.  في الوضع المدمج تسمع كل مقطع إنجليزيًا، ثم ترجمته العربية مباشرة، ثم المقطع التالي. الترجمات الآلية تحتاج مراجعة للمصطلحات العلمية.</p>
             <div className={'ai-service-status '+(aiReadiness.ready?'ai-service-ready':'ai-service-offline')}>
               {aiReadiness.checked?(aiReadiness.ready?<CheckCircle2 size={16}/>:<AlertTriangle size={16}/>):<HsaLoader size={16}/>}
               {aiReadiness.message||'جارٍ فحص الخدمة...'}
             </div>
-            <label className="checkbox-line"><input type="checkbox" checked={!!draft.autoTranslate} disabled={saving} onChange={e=>setDraft({...draft,autoTranslate:e.target.checked})}/> <strong>ترجمة عربية تلقائية للملف كاملًا</strong> لكل مقطع مطابق، قبل بدء توليد الشرح</label>
-            <label className="checkbox-line"><input type="checkbox" checked={!!draft.autoExplain} disabled={saving} onChange={e=>setDraft({...draft,autoExplain:e.target.checked})}/> إنشاء شرح علمي عربي وإنجليزي بعد الترجمة</label>
-            {(draft.autoTranslate||draft.autoExplain)&&<p className="helper-text">عند اختيار الحفظ والترجمة، تُرسل الفقرات إلى خدمة الترجمة الآلية. يمكن حفظ الملف دون ترجمة بإلغاء الخيار.</p>}
+            <label className="checkbox-line"><input type="checkbox" checked={!!draft.autoTranslate} disabled={saving} onChange={e=>setDraft({...draft,autoTranslate:e.target.checked})}/> <strong>ترجمة عربية تلقائية للملف كاملًا</strong> لكل مقطع مطابق</label>
+            {(draft.autoTranslate||draft.autoExplain)&&<p className="helper-text">عند اختيار الحفظ والترجمة، تُترجم الفقرات على جهازك دون إرسالها خارجيًا. يمكن حفظ الملف دون ترجمة بإلغاء الخيار.</p>}
           </section>
           <details className="curriculum-setting-card"><summary>معاينة النص المستخرج</summary><label>النص المستخرج<textarea readOnly={!!draft.pdfStudy} className="extracted-text" dir="auto" rows={11} value={draft.text} onChange={e=>setDraft({...draft,text:e.target.value})}/></label></details>
           {importWarnings.map((warning,i)=><p className="restriction" key={i}><AlertTriangle size={16}/>{warning}</p>)}
@@ -1302,34 +1273,30 @@ export default function App() {
           {!aiReadiness.checked?<HsaLoader size={18}/>:aiReadiness.ready?<CheckCircle2 size={16}/>:<AlertTriangle size={16}/>} {aiReadiness.message||'جارٍ فحص خدمة الترجمة'}
         </div>
         <label className="checkbox-line"><input type="checkbox" checked={bulkReplaceTranslation} onChange={e=>setBulkReplaceTranslation(e.target.checked)}/> تحسين الترجمات الآلية أو القديمة غير المعتمدة، وليس الاكتفاء بالفقرات الناقصة</label>
-        <label className="checkbox-line"><input type="checkbox" checked={bulkIncludeExplanations} onChange={e=>setBulkIncludeExplanations(e.target.checked)}/> تجهيز شرح عربي وإنجليزي بعد الترجمة (اختياري)</label>
-        {bulkIncludeExplanations&&<label>مستوى الشرح<select value={studyLevel} onChange={e=>setStudyLevel(e.target.value)}>
-          <option value="basic">مبسط</option><option value="intermediate">متوسط</option><option value="advanced">متقدم</option>
-        </select></label>}
-        <p className="helper-text">عند بدء المعالجة، يُرسل النص إلى خدمة الترجمة والشرح الآلية.</p>
+        <p className="helper-text">تتم المعالجة في جهازك دون إرسال النص إلى أي خدمة خارجية.</p>
         <div className="modal-actions">
           <button className="outline-btn" onClick={()=>setDialog('')}>إلغاء</button>
           <button className="primary-btn" disabled={!aiReadiness.ready||!activeLesson||autoProgress?.status==='running'} onClick={()=>{
             if(activeSections.length>5000)return setError('الحد الأقصى 5000 فقرة في الملف.');
             setDialog('');
-            void automaticallyGenerateCourse([activeLesson.id],studyLevel,{translate:true,explain:bulkIncludeExplanations,replace:bulkReplaceTranslation});
+            void automaticallyGenerateCourse([activeLesson.id],studyLevel,{translate:true,explain:false,replace:bulkReplaceTranslation});
           }}><Languages size={16}/> ترجمة الدرس كاملًا</button>
         </div>
       </div>
     </Modal>}
 
-    {isAdmin&&dialog==='translate-one'&&<Modal title="تحسين الترجمة العربية" subtitle="تُرجع خدمة الترجمة مسودة مستقلة عن الشرح. راجعها ثم احفظ ما توافق عليه." onClose={()=>{if(!processing)setDialog('')}}>
+    {isAdmin&&dialog==='translate-one'&&<Modal title="تحسين الترجمة العربية" subtitle="ينشئ المترجم المحلي مسودة مستقلة. راجعها ثم احفظ ما توافق عليه." onClose={()=>{if(!processing)setDialog('')}}>
       <div className="modal-body form-stack">
         <p className="helper-text">ستُقارن المعادلات والأرقام بالإنجليزية ويُراجع النص العربي مرة ثانية. الترجمة الأصلية الموجودة لن تتغيّر إلا بعد حفظك للمسودة في شاشة التعديل.</p>
         <div className={'ai-service-status '+(aiReadiness.ready?'ai-service-ready':'ai-service-offline')}>{!aiReadiness.checked&&<HsaLoader size={18}/>} {aiReadiness.message||'جارٍ فحص الخدمة'}</div>
-        <p className="helper-text">عند بدء المعالجة، يُرسل النص إلى خدمة الترجمة والشرح الآلية.</p>
+        <p className="helper-text">تتم المعالجة على جهازك دون إرسال النص.</p>
         <div className="modal-actions"><button className="outline-btn" disabled={processing} onClick={()=>setDialog('')}>إلغاء</button>
           <button className="primary-btn" disabled={!aiReadiness.ready||processing} onClick={translateCurrent}>{processing&&<HsaLoader size={16}/>}<Languages size={16}/> إعداد ترجمة دقيقة للمراجعة</button>
         </div>
       </div>
     </Modal>}
 
-    {isAdmin&&dialog==='generate'&&<Modal title="توليد الشرح تلقائيًا" subtitle="سيظهر الشرح أولًا كمسودة قابلة للتعديل قبل حفظها." onClose={()=>{if(!processing)setDialog('')}}>
+    {false&&isAdmin&&dialog==='generate'&&<Modal title="توليد الشرح تلقائيًا" subtitle="سيظهر الشرح أولًا كمسودة قابلة للتعديل قبل حفظها." onClose={()=>{if(!processing)setDialog('')}}>
       <div className="modal-body form-stack">
         <div className="generation-note">
           <BookOpen size={20}/>
@@ -1343,7 +1310,7 @@ export default function App() {
           <a href="https://app.netlify.com/projects/kaada-pro" target="_blank" rel="noreferrer">فتح إعدادات الموقع للمشرف</a>
         </div>}
         <label>مستوى الشرح<select value={studyLevel} onChange={e=>setStudyLevel(e.target.value)}><option value="basic">مبسّط — للفهم الأولي</option><option value="intermediate">متوسط — شرح متوازن</option><option value="advanced">متقدم — شرح مفصل</option></select></label>
-        <p className="helper-text">عند بدء المعالجة، يُرسل النص إلى خدمة الترجمة والشرح الآلية.</p>
+        <p className="helper-text">تتم المعالجة على جهازك دون إرسال النص.</p>
         {demo&&<p className="demo-warning"><Info size={16}/> التوليد غير متاح في الوضع التجريبي.</p>}
         <div className="modal-actions">
           <button className="outline-btn" disabled={processing} onClick={editSection}><Pencil size={15}/> تحرير المحتوى يدويًا</button>
@@ -1352,29 +1319,14 @@ export default function App() {
       </div>
     </Modal>}
 
-    {canReview&&dialog==='edit'&&<Modal wide title={generatedDraft?'مراجعة الشرح التلقائي وتعديله':'تعديل الترجمة والشرح'} subtitle="كل تغيير تحفَظه هنا سيظهر في القارئ ويُستخدم عند تشغيل الشرح الصوتي." onClose={()=>setDialog('')}>
+    {canReview&&dialog==='edit'&&<Modal wide title={generatedDraft?'مراجعة الشرح التلقائي وتعديله':'تعديل الترجمة'} subtitle="كل تغيير تحفَظه هنا سيظهر في القارئ ويُستخدم عند القراءة الصوتية." onClose={()=>setDialog('')}>
       <div className="modal-body form-stack edit-form">
         
         <section className="editor-section">
           <h3><Languages size={17}/> الترجمة العربية</h3>
-          <p>هذه ترجمة النص الأصلي؛ تختلف عن الشرح المبسط.</p>
+          <p>راجع دقة الترجمة ومطابقتها للنص الأصلي.</p>
           
           <textarea dir="rtl" rows={4} aria-label="الترجمة العربية" value={editDraft.content_ar||''} onChange={e=>setEditDraft(prev=>({...prev,content_ar:e.target.value}))} placeholder="اكتب الترجمة العلمية للفقرة هنا..."/>
-        </section>
-        <section className="editor-section">
-          <h3><Sparkles size={17}/> الشرح بالعربية</h3>
-          <p>اشرح الفكرة بطريقة سهلة. سيُستخدم هذا النص نفسه عند اختيار «شرح صوتي بالعربية».</p>
-          <textarea dir="rtl" rows={5} aria-label="الشرح بالعربية" value={editDraft.explanation_ar||''} onChange={e=>setEditDraft(prev=>({...prev,explanation_ar:e.target.value}))} placeholder="اشرح الفكرة العلمية بالعربي بطريقة مبسطة..."/>
-        </section>
-        <section className="editor-section">
-          <h3><Headphones size={17}/> Explanation in English</h3>
-          <p>شرح علمي بالإنجليزية، ويُقرأ بالصوت الإنجليزي عند تشغيله.</p>
-          <textarea dir="ltr" rows={5} aria-label="English explanation" value={editDraft.explanation_en||''} onChange={e=>setEditDraft(prev=>({...prev,explanation_en:e.target.value}))} placeholder="Write a clear English explanation here..."/>
-        </section>
-        <section className="editor-section">
-          <h3><Languages size={17}/> الشرح المدمج (عربي + English)</h3>
-          <p>نسخة نصية تجمع المصطلحات الإنجليزية مع الشرح العربي. أما الاستماع المزدوج فيقرأ الشرح الإنجليزي أولًا ثم الشرح العربي المقابل لنفس الفقرة.</p>
-          <textarea dir="rtl" rows={4} aria-label="الشرح المدمج" value={editDraft.explanation_mixed||''} onChange={e=>setEditDraft(prev=>({...prev,explanation_mixed:e.target.value}))} placeholder="مثال: Operations Research هو علم بحوث العمليات..."/>
         </section>
         <details className="editor-advanced"><summary>خيارات إضافية: تعديل النص الأصلي ورفع تسجيل صوتي</summary>
           <div className="editor-extras">
@@ -1388,13 +1340,13 @@ export default function App() {
         <label className="checkbox-line translation-approval"><input type="checkbox" checked={translationApproved} onChange={e=>setTranslationApproved(e.target.checked)} disabled={!editDraft.content_ar?.trim()}/> راجعت الترجمة العربية وقارنت المصطلحات العلمية والأرقام بالنص الأصلي (اعتماد بشري).</label>
         <div className="modal-actions">
           <button className="outline-btn" onClick={()=>setDialog('')} disabled={saving}>إلغاء</button>
-          <button className="primary-btn" onClick={saveEdit} disabled={saving}>{saving&&<HsaLoader size={16}/>}<Check size={17}/> حفظ الشرح والترجمة</button>
+          <button className="primary-btn" onClick={saveEdit} disabled={saving}>{saving&&<HsaLoader size={16}/>}<Check size={17}/> حفظ الترجمة</button>
         </div>
       </div>
     </Modal>}
 
 
-    {dialog==='global-search'&&<Modal wide title="البحث داخل المنصة" subtitle="ابحث في جميع المواد والدروس والفقرات وترجماتها وشروحها من أي صفحة." onClose={()=>setDialog('')}>
+    {dialog==='global-search'&&<Modal wide title="البحث داخل المنصة" subtitle="ابحث في جميع المواد والدروس والفقرات وترجماتها من أي صفحة." onClose={()=>setDialog('')}>
       <div className="modal-body global-search-modal-body">
        {publicAllowed('reader')
         ?<ReaderAdvancedSearch library={library} activeLessonId={lessonId} autoFocus

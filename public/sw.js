@@ -1,6 +1,6 @@
 /* HSA 4 Study service worker.
  * Only first-party static assets and explicitly public team pictures are cached.
- * Supabase API, authentication, RPC and private Storage requests are never cached.
+ * Local records and files are stored in IndexedDB, not the HTTP cache.
  * The production build replaces the placeholder tokens with the exact asset manifest.
  */
 const VERSION=__HSA_BUILD_VERSION__;
@@ -8,8 +8,7 @@ const SHELL_CACHE='hsa-shell-'+VERSION;
 const PUBLIC_IMAGES_CACHE='hsa-public-images-v1';
 const PRECACHE=__HSA_PRECACHE_LIST__;
 const MAX_PUBLIC_IMAGES=100;
-const isPublicImage=url=>url.hostname==='oaihjgmmoxvunuxtucin.supabase.co'
- && /^\/storage\/v1\/object\/public\/team-avatars\/(?:team|staff)\//.test(url.pathname);
+const isPublicImage=()=>false;
 
 self.addEventListener('install',event=>{
  event.waitUntil((async()=>{
