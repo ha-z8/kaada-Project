@@ -16,4 +16,23 @@ jobs:
       - run: npx playwright-core install --with-deps chromium
       - run: node tests/browser-translation-smoke.mjs
         env:
-          HSA_TEST_URL: https://6b310abb1f48e57315232b11--kaada-pro.netlify.app/
+          HSA_TEST_URL: https://6b310b7c139aa23b7c4dcd41--kaada-pro.netlify.app/
+
+  live-voices:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        voice: ['piper:ar_JO-kareem-medium', 'piper:hsa-emirati-female', 'piper:en_US-joe-medium', 'piper:en_GB-alba-medium']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright-core install --with-deps chromium
+      - run: node tests/browser-voice-smoke.mjs
+        env:
+          HSA_TEST_URL: https://6b310b7c139aa23b7c4dcd41--kaada-pro.netlify.app/
+          HSA_VOICE_ID: ${{ matrix.voice }}
