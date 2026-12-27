@@ -14,9 +14,9 @@ export function normalizeStudyQuery(value){
 }
 const FIELD_LABELS={
  subject:'اسم المادة',description:'موضوع المادة',lesson:'عنوان الدرس',
- original:'النص الأصلي',translation:'الترجمة العربية',explanation:'شرح الدرس'
+ original:'النص الأصلي',translation:'الترجمة العربية'
 };
-const WEIGHTS={lesson:110,subject:95,description:75,original:65,translation:60,explanation:50};
+const WEIGHTS={lesson:110,subject:95,description:75,original:65,translation:60};
 const tokens=value=>normalizeStudyQuery(value).split(' ').filter(Boolean).slice(0,18);
 export const SEARCH_MODES=Object.freeze([
  {value:'all',label:'جميع الكلمات'},
@@ -28,8 +28,7 @@ export const SEARCH_FIELDS=Object.freeze([
  {value:'all',label:'كل المحتوى'},
  {value:'title',label:'المواد وعناوين الدروس'},
  {value:'original',label:'النص الأصلي'},
- {value:'translation',label:'الترجمة العربية'},
- {value:'explanation',label:'الشروح'}
+ {value:'translation',label:'الترجمة العربية'}
 ]);
 function fieldsForLesson(lesson,subject){
  return [
@@ -38,9 +37,7 @@ function fieldsForLesson(lesson,subject){
 }
 function fieldsForSection(section){
  return [
-  ['original',section.content_en],['translation',section.content_ar],
-  ['explanation',section.explanation_ar],['explanation',section.explanation_en],
-  ['explanation',section.explanation_mixed]
+  ['original',section.content_en],['translation',section.content_ar]
  ].filter(([,value])=>String(value??'').trim()).map(([key,value])=>({key,text:String(value),normalized:normalizeStudyQuery(value)}));
 }
 export function buildLessonSearchIndex(library){
@@ -122,7 +119,7 @@ export function searchLessonIndex(index,options={}){
   if(entry.type==='paragraph'&&field==='title')continue;
   if(entry.type==='lesson'&&!['all','title'].includes(field))continue;
   let matches=available.map(f=>({field:f,score:fieldScore(f,terms,mode,query)})).filter(v=>v.score>=0);
-  // An "all words" query can span the original, translation and explanation.
+  // An "all words" query can span the original and translation.
   if(!matches.length&&mode==='all'&&available.length>1){
    const combined=available.map(f=>f.normalized).join(' ');
    if(terms.every(t=>combined.includes(t))){

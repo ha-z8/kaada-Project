@@ -952,7 +952,7 @@ export default function App() {
         if(result.status==='queued')notify('حُفظت الترجمة والشرح محليًا وستُزامن بعد الاتصال.');
       }
       setGeneratedDraft(false);setTranslationWarnings([]);setDialog('');
-      if(true)notify('تم حفظ الترجمة والشرح، ويمكن الآن الاستماع إلى النص المعدّل.');
+      if(true)notify('تم حفظ الترجمة، ويمكن الآن الاستماع إلى النص المعدّل.');
     }catch(e){setError(shortError(e))}finally{setSaving(false)}
   };
   const processTranslation = async()=>{
@@ -1204,7 +1204,7 @@ export default function App() {
       <div className="modal-body form-stack curriculum-settings">
        <div className="curriculum-overview"><div><span>الفقرات</span><strong>{lessonStats.total}</strong></div><div><span>مترجمة</span><strong>{lessonStats.translated}</strong></div><div><span>ترجمة ناقصة</span><strong>{lessonStats.missing}</strong></div><div><span>معتمدة</span><strong>{lessonStats.percent}%</strong></div></div>
        <section className="curriculum-setting-card"><h3><BookOpen size={18}/> بيانات الشابتر والنشر</h3><div className="curriculum-lesson-row"><div><strong dir="auto">{activeLesson.title}</strong><small>{activeLesson.is_published?'منشور للمستخدمين':'مخفي عن المستخدمين'}</small></div><button className="outline-btn" onClick={()=>{setEditingLessonTitle(activeLesson.title);setDialog('lesson-edit')}}><Pencil size={15}/> تعديل الاسم</button></div>{isAdmin&&<button className="outline-btn" disabled={!!visibilityBusy} onClick={()=>changeVisibility(activeLesson)}>{activeLesson.is_published?<EyeOff size={16}/>:<Eye size={16}/>} {activeLesson.is_published?'إخفاء المنهج':'نشر المنهج'}</button>}</section>
-       <section className="curriculum-setting-card"><h3><Languages size={18}/> إدارة الفقرات والترجمة</h3><p>راجع النص الأصلي والترجمة والشرح من مكان واحد.</p><div className="curriculum-action-grid"><button className="outline-btn" onClick={()=>{stop();setDocumentMode('review');setScreen('reader');setDialog('')}}><ShieldCheck size={17}/> التدقيق والاعتماد</button><button className="outline-btn" onClick={editSection} disabled={!current}><Pencil size={16}/> تعديل الفقرة الحالية</button>{isAdmin&&<><button className="outline-btn" onClick={()=>{setConsent(false);setBulkIncludeExplanations(false);setBulkReplaceTranslation(false);setDialog('generate-lesson')}}><Languages size={16}/> ترجمة المنهج كاملًا</button><button className="outline-btn" onClick={()=>{setConsent(false);setDialog('translate-one')}} disabled={!current}><Languages size={16}/> تحسين ترجمة الفقرة</button><button className="outline-btn" onClick={()=>{setConsent(false);setBulkIncludeExplanations(true);setBulkReplaceTranslation(false);setDialog('generate-lesson')}}><Sparkles size={16}/> شرح فقرات المنهج</button><button className="outline-btn" disabled={!current} onClick={()=>{setConsent(false);setDialog('generate')}}><Sparkles size={16}/> شرح الفقرة الحالية</button></>}</div></section>
+       <section className="curriculum-setting-card"><h3><Languages size={18}/> إدارة الفقرات والترجمة</h3><p>راجع النص الأصلي والترجمة من مكان واحد.</p><div className="curriculum-action-grid"><button className="outline-btn" onClick={()=>{stop();setDocumentMode('review');setScreen('reader');setDialog('')}}><ShieldCheck size={17}/> التدقيق والاعتماد</button><button className="outline-btn" onClick={editSection} disabled={!current}><Pencil size={16}/> تعديل الفقرة الحالية</button>{isAdmin&&<><button className="outline-btn" onClick={()=>{setConsent(false);setBulkIncludeExplanations(false);setBulkReplaceTranslation(false);setDialog('generate-lesson')}}><Languages size={16}/> ترجمة المنهج كاملًا</button><button className="outline-btn" onClick={()=>{setConsent(false);setDialog('translate-one')}} disabled={!current}><Languages size={16}/> تحسين ترجمة الفقرة</button><button className="outline-btn" onClick={()=>{setConsent(false);setBulkIncludeExplanations(true);setBulkReplaceTranslation(false);setDialog('generate-lesson')}}><Sparkles size={16}/> شرح فقرات المنهج</button><button className="outline-btn" disabled={!current} onClick={()=>{setConsent(false);setDialog('generate')}}><Sparkles size={16}/> شرح الفقرة الحالية</button></>}</div></section>
        {isAdmin&&<details className="curriculum-setting-card curriculum-danger"><summary>إدارة متقدمة</summary><p>حذف المنهج يزيل فقراته وترجماته من المكتبة نهائيًا.</p><button className="outline-btn danger-btn" disabled={saving} onClick={deleteLesson}><Trash2 size={15}/> حذف المنهج</button></details>}
       </div>
     </Modal>}
@@ -1320,7 +1320,7 @@ export default function App() {
       </div>
     </Modal>}
 
-    {canReview&&dialog==='edit'&&<Modal wide title={generatedDraft?'مراجعة الشرح التلقائي وتعديله':'تعديل الترجمة'} subtitle="كل تغيير تحفَظه هنا سيظهر في القارئ ويُستخدم عند القراءة الصوتية." onClose={()=>setDialog('')}>
+    {canReview&&dialog==='edit'&&<Modal wide title="تعديل الترجمة" subtitle="كل تغيير تحفَظه هنا سيظهر في القارئ ويُستخدم عند القراءة الصوتية." onClose={()=>setDialog('')}>
       <div className="modal-body form-stack edit-form">
         
         <section className="editor-section">

@@ -55,3 +55,15 @@ test('quiz covers every mark, preserves correct answer after shuffle, and tracks
  const quiz=startQuiz(draft.slice(0,2));assert.ok(quiz.every(q=>q.options.includes(q.answer)&&q.source.includes(q.answer)));
  const grade=gradeQuiz(quiz,{[quiz[0].id]:quiz[0].answer});assert.equal(grade.correct,1);assert.equal(grade.percent,50);assert.equal(updateMistakes([],grade.results).length,1);
 });
+
+test('retained historical explanations are not exposed by lesson or PDF search',async()=>{
+ const {buildLessonSearchIndex,searchLessonIndex,SEARCH_FIELDS}=await import('../src/lib/lessonSearch.js');
+ const {searchSavedDocumentItems}=await import('../src/lib/documentSearch.js');
+ const row={id:'p',lesson_id:'l',source_page:1,content_en:'Cellular energy',content_ar:'طاقة الخلية',explanation_en:'archived-only-marker'};
+ const index=buildLessonSearchIndex({subjects:[{id:'s',title:'Biology'}],lessons:[{id:'l',subject_id:'s',title:'Cells'}],sections:[row]});
+ assert.ok(!SEARCH_FIELDS.some(x=>x.value==='explanation'));
+ assert.equal(searchLessonIndex(index,{query:'archived-only-marker'}).length,0);
+ assert.ok(searchLessonIndex(index,{query:'Cellular energy'}).length>0);
+ assert.equal(searchSavedDocumentItems([], [row], 'archived-only-marker').length,0);
+ assert.equal(searchSavedDocumentItems([], [row], 'Cellular energy').length,1);
+});
