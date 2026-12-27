@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [browser-local-quiz]
-    paths: ['.github/workflows/browser-voices.yml', 'tests/browser-voice-smoke.mjs', 'src/lib/voiceManifest.js', 'src/lib/offlineVoice.js', 'src/lib/piperWorker.js', 'src/components/VoiceCompatibilitySetup.jsx']
+    paths: ['package.json', 'package-lock.json', 'vite.config.js', 'netlify.toml', '.github/workflows/browser-voices.yml', 'tests/browser-voice-smoke.mjs', 'src/lib/voiceManifest.js', 'src/lib/offlineVoice.js', 'src/lib/piperWorker.js', 'src/components/VoiceCompatibilitySetup.jsx']
 jobs:
   voice:
     runs-on: ubuntu-latest

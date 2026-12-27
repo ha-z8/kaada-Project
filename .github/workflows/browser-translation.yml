@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [browser-local-quiz]
-    paths: ['.github/workflows/browser-translation.yml', 'tests/browser-translation-smoke.mjs', 'src/lib/localTranslation*.js', 'src/lib/translationQuality.js']
+    paths: ['package.json', 'package-lock.json', 'vite.config.js', 'netlify.toml', '.github/workflows/browser-translation.yml', 'tests/browser-translation-smoke.mjs', 'src/lib/localTranslation*.js', 'src/lib/translationQuality.js']
 jobs:
   translation:
     runs-on: ubuntu-latest
