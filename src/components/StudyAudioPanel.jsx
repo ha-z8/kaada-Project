@@ -13,7 +13,7 @@ const SPEEDS=[.85,1,1.15,1.3,1.5];
 function SettingsGroup({title,subtitle,icon,children,initiallyOpen=false,className=''}){return <StudySettingsGroup title={title} summary={subtitle} icon={icon} initiallyOpen={initiallyOpen} className={className}>{children}</StudySettingsGroup>}
 function VoiceSelection({language,groups,selected,onSelect,onPreview,previewing}){
  const choices=[...(groups?.male||[]),...(groups?.female||[])];
- return <div className="voice-lang-block"><div className="voice-lang-title"><strong>{language==='ar'?'الصوت العربي':'الصوت الإنجليزي'}</strong></div><div className="voice-new-grid">{choices.map(v=><div key={v.id} className={'voice-new-item'+(selected===v.id?' voice-new-current':'')}><button type="button" className="voice-new-select" aria-pressed={selected===v.id} onClick={()=>onSelect(v.id)}><span className="voice-avatar">{v.label[0]}</span><span className="voice-name"><strong dir="auto">{v.label}</strong><small>{v.gender==='female'?'نسائي':'رجالي'} · {v.ready?'جاهز':'يحتاج تنزيلًا'}</small></span>{selected===v.id&&<Check size={17}/>}</button><button type="button" className="voice-sample" disabled={!v.ready} onClick={()=>onPreview(language,v.id)}>{previewing===language+':'+v.id?<Square size={14}/>:<Play size={14}/>} تجربة</button></div>)}</div></div>
+ return <div className="voice-lang-block"><div className="voice-lang-title"><strong>{language==='ar'?'الصوت العربي':'الصوت الإنجليزي'}</strong></div><div className="voice-new-grid">{choices.map(v=><div key={v.id} className={'voice-new-item'+(selected===v.id?' voice-new-current':'')}><button type="button" className="voice-new-select" aria-pressed={selected===v.id} onClick={()=>onSelect(v.id)}><span className="voice-avatar">{v.label[0]}</span><span className="voice-name"><strong dir="auto">{v.label}</strong><small>{v.gender==='female'?'نسائي':'رجالي'}{v.quality==='studio'?' · جودة عالية':''} · {v.ready?'جاهز':'يحتاج تنزيلًا'}</small></span>{selected===v.id&&<Check size={17}/>}</button><button type="button" className="voice-sample" disabled={!v.ready} onClick={()=>onPreview(language,v.id)}>{previewing===language+':'+v.id?<Square size={14}/>:<Play size={14}/>} تجربة</button></div>)}</div></div>
 }
 export default function StudyAudioPanel({
  current,sectionIndex,sectionCount,purpose,track,onPurposeChange,onTrackChange,explanationOnly=false,
@@ -85,7 +85,7 @@ export default function StudyAudioPanel({
        {track==='mixed'&&<p className="modern-language-hint"><Languages size={15}/> {explanationOnly?'يقرأ الشرح الإنجليزي ثم العربي لنفس المقطع.':'يقرأ الإنجليزي ثم الترجمة العربية لنفس المقطع، بعدها ينتقل للمقطع التالي تلقائيًا.'}</p>}
      </SettingsGroup>
      <SettingsGroup title="الأصوات" subtitle="العربية والإنجليزية" icon={Mic2} initiallyOpen={false}>
-       <p className="player-hint">أربعة أصوات عصبية ثابتة، تعمل داخل الجهاز بعد تنزيلها.</p>
+       <p className="player-hint">أربعة أصوات عصبية ثابتة وخفيفة، ومعها أربعة أصوات بجودة عالية. كلها تعمل داخل الجهاز بعد تنزيلها.</p>
        <div className="modern-voice-stack">
         {<VoiceSelection language="en" groups={enVoices} selected={selectedEnVoice} onSelect={onEnglishVoiceChange} onPreview={onPreviewVoice} previewing={previewingVoice}/>}
         {<VoiceSelection language="ar" groups={arVoices} selected={selectedArVoice} onSelect={onArabicVoiceChange} onPreview={onPreviewVoice} previewing={previewingVoice}/>}
@@ -94,7 +94,7 @@ export default function StudyAudioPanel({
         <RotateCcw size={15}/> تحديث حالة الأصوات
        </button>
       </SettingsGroup>
-      <SettingsGroup title="الصوت دون إنترنت" subtitle="أربعة أصوات عصبية" icon={Download}><VoiceCompatibilitySetup onPrepared={(lang,id)=>lang==='ar'?onArabicVoiceChange(id):onEnglishVoiceChange(id)}/></SettingsGroup>
+      <SettingsGroup title="الصوت دون إنترنت" subtitle="خفيفة أو بجودة عالية" icon={Download}><VoiceCompatibilitySetup onPrepared={(lang,id)=>lang==='ar'?onArabicVoiceChange(id):onEnglishVoiceChange(id)}/></SettingsGroup>
       <SettingsGroup title="إعدادات التشغيل" subtitle={'السرعة '+speed+'× · '+(continueListening?'تلقائي':'مقطع واحد')} icon={Settings2}>
        <div className="modern-settings-line"><span>سرعة القراءة</span><div className="modern-speed-pills">
          {SPEEDS.map(value=><button key={value} type="button" className={speed===value?'selected':''} onClick={()=>onSpeedChange(value)}>{value}×</button>)}

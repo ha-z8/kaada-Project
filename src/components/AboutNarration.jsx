@@ -105,7 +105,7 @@ export default function AboutNarration({
   pendingTimer.current=setTimeout(()=>{
    pendingTimer.current=null;
    if(statusRef.current!=='starting')return;
-   if(!voiceNameRef.current?.startsWith('piper:')){
+   if(!/^(?:piper|supertonic):/.test(voiceNameRef.current||'')){
     cancel();
     setPhase('blocked');
     setNotice('اضغط تشغيل لبدء الشرح.');

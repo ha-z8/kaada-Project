@@ -287,7 +287,7 @@ export async function prepareIndependentVoice(id){
  const pack=findOfflineVoice(id)||findOfflineVoice(INDEPENDENT_VOICE_IDS[id]);if(!pack)throw Error('الصوت غير مدعوم.');
  const engine=await import('./offlineVoice.js');if(!engine.canUseOfflineModels())throw Error('هذا الجهاز لا يتيح تجهيز الصوت العصبي المحلي.');
  setPrepared(pack.id,false);
- try{await engine.installOfflineVoice(pack.id);if(!await engine.storedIndependentVoiceReady(pack.id))throw Error('لم يكتمل تجهيز الصوت.');const sample=await engine.synthesizeOfflineVoice(pack.lang==='ar'?'تساعد بحوث العمليات على اتخاذ القرارات.':'The objective function identifies the optimal solution.',pack.id);if(!(sample instanceof Blob)||sample.size<5000)throw Error('الصوت الناتج غير مكتمل.');setPrepared(pack.id,true);return pack.id;}finally{engine.releaseIndependentInference();}
+ try{await engine.installOfflineVoice(pack.id);if(!await engine.storedIndependentVoiceReady(pack.id))throw Error('لم يكتمل تجهيز الصوت.');const sample=await engine.synthesizeOfflineVoice(pack.lang==='ar'?'تساعد بحوث العمليات على اتخاذ القرارات.':'The objective function identifies the optimal solution.',pack.id);if(!(sample instanceof Blob)||sample.size<5000)throw Error('الصوت الناتج غير مكتمل.');for(const voice of OFFLINE_VOICE_PACKS)if(voice.modelKey===pack.modelKey)setPrepared(voice.id,true);return pack.id;}finally{engine.releaseIndependentInference();}
 }
 let sharedAudioContext=null;
 /** Unlock during a real play gesture before asynchronous document loading. */
@@ -329,14 +329,23 @@ export function speakAdaptiveParts(parts,speed=1,onStart,onDone,onError,preferre
  let lastPart=-1;
  const begin=(item,index)=>{if(cancelled)return;if(lastPart!==item.partIndex){lastPart=item.partIndex;onChunk?.({lang:item.originalLang,text:item.originalText,index:item.partIndex,total:parts.length});}if(!started){started=true;onStart?.();}};
  const wait=async()=>{if(paused&&!cancelled)await new Promise(resolve=>{waitResume=resolve});waitResume=null;};
+ // Generate the next chunk while the current one plays, so reading has no gaps.
+ const ahead=new Map();
+ const audioFor=(index,id)=>{
+  if(!ahead.has(index)){const work=engine.synthesizeOfflineVoice(cleanVoiceText(queue[index].text),id,{offlineOnly:true,cacheScope:options.cacheScope});work.catch(()=>{});ahead.set(index,work);}
+  return ahead.get(index);
+ };
  const playIndependent=async(item,index,language)=>{
   const id=fixedVoiceId(language,preferred[language]);
   const pack=findOfflineVoice(id);const missing=()=>Error('جهّز صوت '+pack.label+' من إعدادات الأصوات مرة واحدة قبل الاستماع.');
   engine=await import('./offlineVoice.js');
   if(!await engine.storedIndependentVoiceReady(id)){setPrepared(id,false);throw missing();}
   if(cancelled)return;
-  const blob=await engine.synthesizeOfflineVoice(cleanVoiceText(item.text),id,{offlineOnly:true,cacheScope:options.cacheScope});
-  if(cancelled)return;await wait();if(cancelled)return;
+  const blob=await audioFor(index,id);ahead.delete(index);
+  if(cancelled)return;
+  const next=queue[index+1],nextLanguage=next?.lang.slice(0,2);
+  if(INDEPENDENT_VOICE_IDS[nextLanguage])audioFor(index+1,fixedVoiceId(nextLanguage,preferred[nextLanguage]));
+  await wait();if(cancelled)return;
   if(!context||context.state==='closed')context=unlockSpeechAudio();
   if(context){
    if(context.state!=='running'){let timer;try{await Promise.race([context.resume(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('اضغط تشغيل للسماح بالصوت.')),5000)})]);}finally{clearTimeout(timer)}}
