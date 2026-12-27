@@ -4,7 +4,7 @@ import HsaLoader from './HsaLoader.jsx';
 import StudySettingsGroup from './StudySettingsGroup.jsx';
 import DocumentAnnotationCenter from './DocumentAnnotationCenter.jsx';
 import QuizStudio from './QuizStudio.jsx';
-import {loadMarkCategories,changeCategory,collectAllMarks} from '../lib/markCategories.js';
+import {allCategories,loadMarkCategories,changeCategory,collectAllMarks} from '../lib/markCategories.js';
 import DocumentPageNavigator from './DocumentPageNavigator.jsx';
 import VoiceCompatibilitySetup from './VoiceCompatibilitySetup.jsx';
 import LocalTranslationSetup from './LocalTranslationSetup.jsx';
@@ -58,7 +58,7 @@ export default function OriginalDocumentReader({lesson,sections=[],userId,isAdmi
  const markKey=selectionKey(local?(userId||'device'):(access?.scope||'public'),local?'local:'+lesson.id:(access?.path||lesson.id))+':'+(pdf?.fingerprints?.[0]||'unloaded');
  const [customCategories,setCustomCategories]=useState(()=>loadMarkCategories(userId));
  const [quiz,setQuiz]=useState(null);
- const categories={...MARK_TYPES,...customCategories};
+ const categories=allCategories(customCategories);
  const editCategory=(id,name)=>{try{setCustomCategories(changeCategory(userId,id,name));if(name===null){persistMarks(marks.map(m=>m.type===id?{...m,type:'normal'}:m));setHistory([]);setFuture([]);setMarkType('normal');}}catch(e){setError(e.message||'تعذّر حفظ التصنيف.')}};
  const progressKey=markKey.replace('hsa-document-marks:','hsa-document-progress:');
  const queueKey=markKey.replace('hsa-document-marks:','hsa-document-queue:');
@@ -149,7 +149,7 @@ export default function OriginalDocumentReader({lesson,sections=[],userId,isAdmi
  const showPanel=next=>{setPanel(next);setFocusPanel(true);if(next==='marks')setCenterOpen(true);if(window.innerWidth<=720)requestAnimationFrame(()=>workspace.current?.querySelector('.studio-panel')?.scrollIntoView({block:'nearest',behavior:'smooth'}))};
  const previewSpeaker=(lang,id)=>{stop();setError('');if(!id)return;const token=++run.current,key=lang+':'+id;setPreviewVoiceId(key);setVoiceChecks(v=>({...v,[key]:'testing'}));cancelSpeech.current=speakParts([{lang:lang==='ar'?'ar-SA':'en-US',text:voiceTestText(lang)}],speed,()=>{},()=>{if(run.current===token){setVoiceChecks(v=>({...v,[key]:'passed'}));setPreviewVoiceId('');notifyUser('اكتمل التشغيل. يمكنك تجربة الصوت الآخر من نفس اللغة.','info');}},msg=>{if(run.current===token){setVoiceChecks(v=>({...v,[key]:'failed'}));setPreviewVoiceId('');setError(msg)}},{[lang]:id},undefined,volume,undefined,{strictPreview:true});};
  const changeSelectionMode=mode=>{clearChoice();selectionModeRef.current=mode==='multi';setParagraphSelect(mode==='multi');if(mode==='multi')setCenterTab('queue');};
- const addMark=()=>{const spans=selectedSpans();if(!spans.length)return;saveMarks([...marks,normalizedMark({id:crypto.randomUUID(),documentTitle:lesson.title,page:pageNo,spans,color:markColor,type:markType,note:markNote,createdAt:Date.now()})]);clearChoice();setNotice('حُفظ التحديد.');};
+ const addMark=()=>{const spans=selectedSpans();if(!spans.length)return;saveMarks([...marks,normalizedMark({id:crypto.randomUUID(),documentTitle:lesson.title,page:pageNo,spans,context:chosenUnits.map(u=>u.source).join(' ').slice(0,4000),color:markColor,type:markType,note:markNote,createdAt:Date.now()})]);clearChoice();setNotice('حُفظ التحديد.');};
  const clearChoice=()=>{setWord(null);selectedRange.current=[];setChosen([]);setSelection(false);setEditingMark(null);setMarkNote('');setShowTranslation(false);setShowExplanation(false);window.getSelection()?.removeAllRanges();};
  const editMark=m=>{setWord(null);stop();selectionModeRef.current=false;setParagraphSelect(false);setEditingMark(m.id);setMarkColor(m.color);setMarkType(m.type);setMarkNote(m.note);setEditMode('replace');selectedRange.current=m.spans;setChosen(m.spans);setSelection(true);setShowTranslation(false);setShowExplanation(false);};
  const focusAnnotation=m=>{setPanel('selection');const first=m.spans[0];requestAnimationFrame(()=>{const el=divs.current[first?.index];(el||wrap.current)?.scrollIntoView({block:'center',inline:'nearest',behavior:'smooth'})});};
@@ -349,8 +349,8 @@ export default function OriginalDocumentReader({lesson,sections=[],userId,isAdmi
    </div>}
 <div className="document-annotation-tools"><strong>التظليل</strong><div className="document-color-palette" role="group" aria-label="لون التحديد">{Object.entries(MARK_COLORS).map(([id,color])=><button key={id} type="button" style={{background:color}} aria-label={'لون '+({yellow:'أصفر',green:'أخضر',blue:'أزرق',pink:'وردي',purple:'بنفسجي',orange:'برتقالي'}[id])} aria-pressed={markColor===id} className={markColor===id?'selected':''} onClick={()=>setMarkColor(id)}/>)}</div><label>التصنيف <select value={markType} onChange={e=>setMarkType(e.target.value)}>{Object.entries(categories).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label><button className="icon-btn" aria-label="تراجع" title="تراجع" disabled={!history.length||playing} onClick={undoMark}><Undo2 size={18}/></button><button className="icon-btn" aria-label="إعادة" title="إعادة" disabled={!future.length||playing} onClick={redoMark}><Redo2 size={18}/></button></div>{!chosen.length&&<p className="studio-empty">اضغط على كلمة أو اسحب فوق النص لعرض أدوات القراءة والترجمة والتظليل.</p>}</div>
   <div hidden={panel!=='marks'}>   <div ref={centerRef} className="document-annotation-center-wrap">
-    {quiz!==null&&<QuizStudio marks={marks} categories={categories} scope={'account:'+(userId||'public')} allMarks={collectAllMarks(userId,markKey,marks,categories)} category={quiz} checked={checkedMarks} onClose={()=>setQuiz(null)}/>}
-    <DocumentAnnotationCenter categories={categories} customCategories={customCategories} onCategory={editCategory} onQuiz={setQuiz} open={centerOpen} onToggle={()=>setCenterOpen(v=>!v)} tab={centerTab} setTab={setCenterTab} marks={marks} queue={queue} pageNo={pageNo} track={track} playing={playing||rendering} checked={centerTab==='saved'?checkedMarks:checkedQueue} onChecked={centerTab==='saved'?setCheckedMarks:setCheckedQueue}
+    {quiz!==null&&<QuizStudio lesson={lesson} sections={sections} marks={marks} categories={categories} scope={'account:'+(userId||'public')} allMarks={collectAllMarks(userId,markKey,marks,categories)} category={quiz} checked={checkedMarks} onClose={()=>setQuiz(null)}/>}
+    <DocumentAnnotationCenter categories={categories} customCategories={customCategories} onCategory={editCategory} onAssign={type=>saveMarks(marks.map(m=>checkedMarks.includes(annotationId(m))?normalizedMark({...m,type,updatedAt:Date.now()}):m))} onQuiz={setQuiz} open={centerOpen} onToggle={()=>setCenterOpen(v=>!v)} tab={centerTab} setTab={setCenterTab} marks={marks} queue={queue} pageNo={pageNo} track={track} playing={playing||rendering} checked={centerTab==='saved'?checkedMarks:checkedQueue} onChecked={centerTab==='saved'?setCheckedMarks:setCheckedQueue}
       onPlay={(mode,id)=>playAnnotations(centerTab,mode,id)} onLocate={item=>locateAnnotation(item,centerTab)}
       onRemove={item=>{if(centerTab==='saved'){saveMarks(marks.filter(x=>x.id!==item.id));if(editingMark===item.id)clearChoice();}else saveQueue(queue.filter(x=>annotationId(x)!==annotationId(item)))}} onSaveQueue={saveQueueAsMarks} />
    </div>

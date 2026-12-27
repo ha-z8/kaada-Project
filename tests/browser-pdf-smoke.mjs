@@ -49,6 +49,8 @@ try{
  await page.getByRole('button',{name:'إضافة',exact:true}).click();
  await page.getByRole('button',{name:'توليد اختبار',exact:true}).click();
  await page.getByRole('dialog',{name:'مركز الاختبارات'}).waitFor({timeout:30000});
+ const exam=page.getByRole('dialog',{name:'مركز الاختبارات'});await exam.getByRole('button',{name:'توليد اختبار',exact:true}).click();
+ assert.equal(await exam.locator('.exam-options button').count(),4);assert.match(await exam.locator('.exam-question').innerText(),/respiration|glucose|energy|converts/i);
  console.log('Chromium: PDF file import, selection, category and quiz all work offline.');
  assert.equal(errors.length,0,errors.join('\n'));
  console.log('Chromium: owner setup, login, offline reload and backup controls passed.');

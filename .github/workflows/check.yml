@@ -55,6 +55,9 @@ jobs:
       - name: Test private device library offline
         if: success() || failure()
         run: node scripts/device-study-smoke.mjs
+      - name: Test smart exam from highlights
+        if: success() || failure()
+        run: node scripts/smart-exam-smoke.mjs
       - name: Test actual English neural waveform
         if: success() || failure()
         run: node scripts/voice-inference-smoke.mjs

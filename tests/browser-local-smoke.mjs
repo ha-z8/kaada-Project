@@ -45,16 +45,18 @@ try{
  await page.getByRole('button',{name:'توليد اختبار',exact:true}).click();
  const quiz=page.getByRole('dialog',{name:'مركز الاختبارات'});
  console.log('Quiz dialog:',await quiz.count(),'page errors:',errors);
- await quiz.getByLabel('التصنيف',{exact:true}).selectOption({label:'مراجعة الاختبار'});
- await quiz.getByRole('button',{name:'توليد اختبار (1)',exact:true}).click();
- // For a short selection, finish reviewing and supply plausible choices from the same text.
- const question=quiz.getByLabel('السؤال',{exact:true});await question.fill('Which word completes: Cellular ____ converts glucose into energy?');
- await quiz.getByLabel('الإجابة الصحيحة (من المصدر)',{exact:true}).fill('respiration');
- await quiz.getByLabel('الخيارات (خيار واحد في كل سطر)',{exact:true}).fill('respiration\nPhotosynthesis\nglucose');
- await quiz.getByRole('button',{name:'بدء الاختبار'}).click();
- await quiz.getByRole('button',{name:/respiration/}).click();
- await quiz.getByRole('button',{name:'إنهاء الاختبار'}).click();
- await quiz.getByText('100%',{exact:true}).waitFor();
+ await quiz.locator('.exam-chip').filter({hasText:'مراجعة الاختبار (1)'}).click();
+ await quiz.getByRole('button',{name:'توليد اختبار',exact:true}).click();
+ // The missing word is the one the source sentence has and the question hides.
+ const sources=['Cellular respiration converts glucose into energy.','Photosynthesis uses sunlight to produce oxygen and sugar.'];
+ for(const total=await quiz.locator('.exam-grid button').count(),state={i:0};state.i<total;state.i++){
+  const shown=await quiz.locator('.exam-question h3').innerText(),options=await quiz.locator('.exam-options button>span:last-child').allInnerTexts();assert.equal(options.length,4);
+  const right=options.find(o=>sources.some(text=>text.includes(o)&&shown.includes(text.replace(o,'____'))));assert.ok(right,shown);
+  await quiz.locator('.exam-options button').nth(options.indexOf(right)).click();
+  if(state.i<total-1)await quiz.getByRole('button',{name:'Next'}).click();
+ }
+ await quiz.getByRole('button',{name:'Finish'}).click();
+ await quiz.locator('.exam-score').getByText('100%',{exact:true}).waitFor();
  console.log('Chromium: added curriculum while offline, saved category, generated/graded quiz.');
  assert.equal(errors.length,0,errors.join('\n'));
  console.log('Chromium: owner setup, login, offline reload and backup controls passed.');
