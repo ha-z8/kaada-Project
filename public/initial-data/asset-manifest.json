@@ -1,0 +1,34 @@
+[
+  {
+    "bucket": "study-source",
+    "path": "2c78de9c-68e9-4727-80ce-d11b60123e12/4f3a1e0b-942f-4330-b5a3-c08ac62f01ef/source.pdf",
+    "file": "curriculum.pdf",
+    "size": 836790,
+    "mime": "application/pdf",
+    "sha256": "9bbda5196d88a1502c6b54b28bd5c875678d04f58e8c7878d03b463b8a68dc6d"
+  },
+  {
+    "bucket": "team-avatars",
+    "path": "team/652b5cae-bb83-4ba7-b705-4872f7f3a4ac.webp",
+    "file": "hazzaa.webp",
+    "size": 27658,
+    "mime": "image/webp",
+    "sha256": "35aa95c337d54549ec9a4ba40f7447ba4dea2a1ea63d7a9c3c481787775347d1"
+  },
+  {
+    "bucket": "team-avatars",
+    "path": "team/1d0e783c-a544-4c4a-93b7-164dad30d007.webp",
+    "file": "salem.webp",
+    "size": 30726,
+    "mime": "image/webp",
+    "sha256": "e668e84592f7b8653fb6bb8e3a1edba2ffd90890dbc869fe31946f86b42e6706"
+  },
+  {
+    "bucket": "team-avatars",
+    "path": "team/7dedac75-a150-4a95-8245-028ecac03db6.webp",
+    "file": "abdulwahab.webp",
+    "size": 23204,
+    "mime": "image/webp",
+    "sha256": "0d42ed430d30f45e301c95b2edd7380970d35547dfc62163d2b1de45955eaff5"
+  }
+]

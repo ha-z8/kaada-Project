@@ -7,6 +7,7 @@ try{
  page.on('pageerror',e=>console.log('page error:',e.message));
  page.on('requestfailed',r=>{try{const u=new URL(r.url());console.log('request failed',u.origin+u.pathname,r.failure()?.errorText)}catch{}});
  await page.goto(process.env.HSA_TEST_URL||'http://127.0.0.1:4173/',{waitUntil:'domcontentloaded'});
+ await page.getByRole('button',{name:'التخزين المحلي',exact:true}).click();
  const dialog=page.getByRole('dialog',{name:'التخزين المحلي'});
  await dialog.getByRole('button',{name:'تجهيز الترجمة المحلية',exact:true}).click({timeout:30000});
  await dialog.getByRole('button',{name:'تأكيد التنزيل',exact:true}).click();
@@ -28,7 +29,7 @@ try{
  await context.setOffline(true);
  await page.reload({waitUntil:'domcontentloaded'});
  await page.getByText('@translation-test',{exact:true}).first().waitFor();
- await page.getByRole('button',{name:'استيراد ملف دراسي',exact:true}).click();
+ await page.getByRole('button',{name:'إضافة مادة',exact:true}).click();
  await page.getByLabel('اسم المادة',{exact:true}).fill('English local translation');
  await page.getByRole('button',{name:'إضافة المادة',exact:true}).click();
  await page.getByLabel('اختيار ملف دراسي').setInputFiles({name:'test.txt',mimeType:'text/plain',buffer:Buffer.from('The student reads a book in the classroom. Water is essential for living organisms.')});

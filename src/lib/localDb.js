@@ -1,6 +1,7 @@
 // Authoritative per-origin database. No network calls; permissions are application
 // controls on a trusted local device, not a security boundary against its owner.
 import bcrypt from 'bcryptjs';
+import {PUBLIC_SEED_VERSION,loadPublicSeed,mergePublicSeed} from './publicSeed.js';
 import {normalizeUsername,validUsername,usernameLoginEmail} from './username.js';
 const DB='hsa-browser-local-v1', SESSION='hsa-local-session';
 const tableNames=['subjects','lessons','sections','study_progress','app_roles','user_profiles','account_signup_attempts','site_settings','site_owners','site_edit_permissions','offline_edit_receipts','platform_incidents','study_document_publications','study_document_attachments','site_feedback_form','site_feedback_responses'];
@@ -20,7 +21,22 @@ async function stateOperation(write,fn){const db=await open();return new Promise
 async function assetOp(mode,fn){const db=await open();return new Promise((resolve,reject)=>{const tx=db.transaction('assets',mode),store=tx.objectStore('assets');let req,value;try{req=fn(store);if(req)req.onsuccess=()=>value=req.result;}catch(e){tx.abort();reject(e);}tx.oncomplete=()=>resolve(value);tx.onabort=()=>reject(tx.error||Error('تعذّر حفظ الملف.'));});}
 const key=(bucket,path)=>bucket+'/'+path;
 function registerUrl(asset){if(urls.has(asset.key))URL.revokeObjectURL(urls.get(asset.key));urls.set(asset.key,URL.createObjectURL(asset.blob));}
-async function ready(){if(!readyPromise)readyPromise=(async()=>{await stateOperation(true,()=>null);for(const a of await assetOp('readonly',s=>s.getAll()))if(a.key.startsWith('team-avatars/'))registerUrl(a);})();return readyPromise;}
+let seedError='';
+async function installPublicSeed(){
+ if(typeof window==='undefined'||!await stateOperation(false,s=>!s.publicSeedVersion&&!s.storageMetadata))return;
+ const {seed,assets}=await loadPublicSeed(),db=await open();
+ await new Promise((resolve,reject)=>{
+  const tx=db.transaction(['state','assets'],'readwrite'),state=tx.objectStore('state'),files=tx.objectStore('assets');
+  let reason;const r=state.get('main');
+  r.onsuccess=()=>{try{
+   const s=r.result||initial();if(!mergePublicSeed(s,seed))return;
+   for(const asset of assets){const check=files.get(asset.key);check.onsuccess=()=>{if(!check.result)files.put(asset);};}
+   state.put(s,'main');
+  }catch(e){reason=e;tx.abort();}};
+  tx.oncomplete=resolve;tx.onabort=()=>reject(reason||tx.error||Error('تعذّرت استعادة المنهج.'));
+ });
+}
+async function ready(){if(!readyPromise)readyPromise=(async()=>{await stateOperation(true,()=>null);try{await installPublicSeed();}catch(e){seedError='تعذّرت تهيئة المنهج الأصلي. أعد الاتصال بالإنترنت ثم حدّث الصفحة.';console.warn('HSA initial catalog:',e.message);}for(const a of await assetOp('readonly',s=>s.getAll()))if(a.key.startsWith('team-avatars/'))registerUrl(a);})();return readyPromise;}
 const eq=(a,b)=>a===b||a!=null&&b!=null&&String(a)===String(b);
 function rowsFor(s,name){const t=s.tables;const pub=t.lessons.filter(x=>x.is_published===true),published=new Set(pub.map(x=>x.id));
  if(name==='public_catalog_subjects')return t.subjects.filter(x=>pub.some(l=>l.subject_id===x.id));
@@ -92,5 +108,5 @@ const storage={from:bucket=>({
 })};
 async function updateOwnProfile({username,display_name}){return stateOperation(true,s=>{const p=s.tables.user_profiles.find(x=>x.user_id===uid()),u=s.users.find(x=>x.id===uid()),name=normalizeUsername(username);if(!p||!u||!validUsername(name)||s.tables.user_profiles.some(x=>x.user_id!==uid()&&normalizeUsername(x.username)===name))throw fail('اسم المستخدم غير متاح.');p.username=name;p.display_name=String(display_name||name).trim();u.email=usernameLoginEmail(name);u.raw_user_meta_data={...u.raw_user_meta_data,username:name,display_name:p.display_name};return {...p};});}
 async function rpc(name,args={}){try{const data=await stateOperation(name!=='is_site_owner',s=>{if(name==='is_site_owner')return owner(s);if(name==='apply_offline_edit'){const {p_entity:t,p_record_id:id,p_patch:patch,p_expected:expected}=args;const r=s.tables[t]?.find(x=>eq(x.id,id));if(!r)return {status:'missing'};if(!canWrite(s,t,'update',r))throw fail('غير مصرح.');if(Object.entries(expected||{}).some(([k,v])=>JSON.stringify(r[k]??null)!==JSON.stringify(v??null)))return {status:'conflict',server:r};Object.assign(r,patch);return {status:'applied'};}if(!isAdmin(s))throw fail('غير مصرح.');if(name==='delete_library_items'){const t=args.p_kind;if(!['subjects','lessons'].includes(t))throw fail('نوع غير صالح.');const rows=s.tables[t].filter(r=>args.p_ids.includes(r.id)&&(!args.p_subject_id||r.subject_id===args.p_subject_id));if(rows.length!==args.p_ids.length)throw fail('لم تتطابق العناصر.');removeRows(s,t,rows);return rows.length;}if(name==='delete_site_feedback_responses'){const t='site_feedback_responses',rows=s.tables[t].filter(r=>(args.p_version==null||eq(r.form_version,args.p_version))&&(!args.p_ids||args.p_ids.includes(r.id)));if(rows.length!==args.p_expected_count)throw fail('تغير عدد الاستجابات، أعد المحاولة.');removeRows(s,t,rows);return rows.length;}throw fail('إجراء غير متاح.');});return {data,error:null};}catch(error){return {data:null,error};}}
-export const localDb={available:true,ready,from:t=>new Query(t),auth,storage,rpc,account,setupOwner,updateOwnProfile,assetUrl:(b,p)=>urls.get(key(b,p))||'',hasAccounts:()=>stateOperation(false,s=>s.users.length>0),canBackup:()=>stateOperation(false,s=>!s.users.length||owner(s)),async snapshot(){if(!await this.canBackup())throw fail('النسخ الاحتياطي لمطور المنصة.');return {state:await stateOperation(false,s=>s),assets:await assetOp('readonly',s=>s.getAll())};},async restore(state,assets){if(!await this.canBackup())throw fail('الاستعادة لمطور المنصة.');const db=await open();await new Promise((resolve,reject)=>{const tx=db.transaction(['state','assets'],'readwrite');tx.objectStore('state').put(state,'main');const a=tx.objectStore('assets');a.clear();for(const file of assets)a.put(file);tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||Error('فشلت الاستعادة.'));});sessionStorage.removeItem(SESSION);}};
+export const localDb={available:true,ready,get seedError(){return seedError;},from:t=>new Query(t),auth,storage,rpc,account,setupOwner,updateOwnProfile,assetUrl:(b,p)=>urls.get(key(b,p))||'',hasAccounts:()=>stateOperation(false,s=>s.users.length>0),canBackup:()=>stateOperation(false,s=>!s.users.length||owner(s)),async snapshot(){if(!await this.canBackup())throw fail('النسخ الاحتياطي لمطور المنصة.');return {state:await stateOperation(false,s=>s),assets:await assetOp('readonly',s=>s.getAll())};},async restore(state,assets){if(!await this.canBackup())throw fail('الاستعادة لمطور المنصة.');const db=await open();await new Promise((resolve,reject)=>{const tx=db.transaction(['state','assets'],'readwrite');tx.objectStore('state').put({...state,publicSeedVersion:state.publicSeedVersion||PUBLIC_SEED_VERSION},'main');const a=tx.objectStore('assets');a.clear();for(const file of assets)a.put(file);tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||Error('فشلت الاستعادة.'));});sessionStorage.removeItem(SESSION);}};
 export const configured=true;
