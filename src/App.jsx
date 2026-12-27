@@ -20,7 +20,7 @@ import { speechParts, speakAdaptiveParts as speakParts, compatibleVoiceGroups, r
 import LocalStudyPage from './components/LocalStudyPage.jsx';
 import {HardDrive as HardDriveIcon,ClipboardList} from 'lucide-react';
 import QuizStudio from './components/QuizStudio.jsx';
-import {CHAPTER_QUIZZES} from './data/chapterQuizzes.js';
+import {allCategories,collectAllMarks,loadMarkCategories} from './lib/markCategories.js';
 import {studySections} from './lib/studySections.js';
 import {countAr} from './lib/countAr.js';
 import * as api from './lib/api.js';
@@ -441,7 +441,6 @@ export default function App() {
   const [documentMode,setDocumentMode]=useState('original');
   const lessonSections = useMemo(()=>library.sections.filter(s=>s.lesson_id===lessonId).sort((a,b)=>a.position-b.position),[library.sections,lessonId]);
   const activeSections = useMemo(()=>studySections(lessonSections),[lessonSections]);
-  const chapterQuiz=CHAPTER_QUIZZES[lessonId];
   const [quizOpen,setQuizOpen]=useState(false);
   const [textView,setTextView]=useState('both');
   useEffect(()=>{
@@ -851,7 +850,17 @@ export default function App() {
     if(!chapters.length || (!chapters.some(chapter=>chapter.sections.length)&&!(/\.pdf$/i.test(draft.file?.name||''))))return setError('لا توجد فقرات قابلة للحفظ.');
     const shouldGenerate=Boolean(count&&(draft.autoTranslate||draft.autoExplain)&&!demo);
     // The clearly labeled save-and-translate action authorizes processing; no separate rights checkbox.
-    if(shouldGenerate){const status=await api.getGeneratorStatus();setAiReadiness({checked:true,...status});if(!status.ready)return setError('تعذّر بدء الترجمة الآن. أعد المحاولة، أو ألغِ خيار الترجمة لحفظ الملف فقط.');}
+    if(shouldGenerate){
+      let status=await api.getGeneratorStatus();
+      if(!status.ready){
+        // First chapter on this device: fetch the translator as part of the same action.
+        setSaving(true);notify('جارٍ تنزيل المترجم لأول مرة على هذا الجهاز. أبقِ الصفحة مفتوحة.');
+        try{const {prepareLocalTranslation}=await import('./lib/localTranslation.js');await prepareLocalTranslation();status=await api.getGeneratorStatus();}
+        catch{return setError('تعذّر تنزيل المترجم. تحقق من الاتصال وأعد المحاولة، أو ألغِ خيار الترجمة لحفظ الملف فقط.');}
+        finally{setSaving(false);}
+      }
+      setAiReadiness({checked:true,...status});
+    }
     setSaving(true);
     try{
       let createdLessons;
@@ -1133,9 +1142,9 @@ export default function App() {
           <div className="reader-top">
             <div><div className="eyebrow">وضع المذاكرة <span className="small-circle"/> {parentTitle(library,activeLesson.subject_id)}</div><h1 dir="auto">{activeLesson.title}</h1><p>اقرأ المنهج الأصلي واستمع إليه، أو راجع النص والترجمة.</p></div>
             {canReview&&<button className="outline-btn curriculum-settings-trigger" onClick={()=>setDialog('lesson-settings')}><Settings2 size={17}/> إعدادات الشابتر</button>}
-            {chapterQuiz&&<button className="primary-btn chapter-quiz-trigger" onClick={()=>{stop();setQuizOpen(true)}}><ClipboardList size={17}/> اختبر نفسك · {countAr(chapterQuiz.length,'سؤال واحد','سؤالان','أسئلة','سؤالًا')}</button>}
+            {activeSections.length>0&&<button className="primary-btn chapter-quiz-trigger" onClick={()=>{stop();setQuizOpen(true)}}><ClipboardList size={17}/> الاختبار الذكي</button>}
           </div>
-          {quizOpen&&chapterQuiz&&<QuizStudio marks={[]} categories={{}} ready={chapterQuiz} scope={'account:'+(isStaff&&session?.id||'public')} onClose={()=>setQuizOpen(false)}/>}
+          {quizOpen&&(()=>{const owner=isStaff&&session?.id||null,categories=allCategories(loadMarkCategories(owner)),all=collectAllMarks(owner,null,[],categories);return <QuizStudio voices={{ar:effectiveArVoice,en:effectiveEnVoice}} speed={speed} volume={listeningVolume} lesson={activeLesson} sections={activeSections} categories={categories} marks={[]} allMarks={all} start="chapter" scope={'account:'+(owner||'public')} onClose={()=>setQuizOpen(false)}/>;})()}
           <div className="document-mode-tabs segmented" role="group" aria-label="طريقة عرض المنهج">
             <button className={documentMode==='original'?'is-active':''} onClick={()=>{stop();setDocumentMode('original')}}>المنهج الأصلي</button>
             <button className={documentMode==='sections'?'is-active':''} onClick={()=>{stop();setPurpose('read');setTrack('mixed');setDocumentMode('sections')}}>النص والترجمة</button>
@@ -1158,7 +1167,7 @@ export default function App() {
                   <div><span className="paragraph-label">{'المقطع '+(sectionIndex+1)+' من '+activeSections.length}</span><h2>النص والترجمة</h2></div>
                   <div className="segmented text-view-switch" role="group" aria-label="طريقة عرض النص">{[['both','مزدوج'],['en','English'],['ar','العربية']].map(([id,label])=><button key={id} type="button" className={textView===id?'is-active':''} aria-pressed={textView===id} onClick={()=>setTextView(id)}>{label}</button>)}</div>
                 </div>
-                {textView!=='ar'&&<section className="study-step"><header className="study-step-header"><span className="study-step-number"><BookOpen size={16}/></span><div><h3>الفقرة الأصلية</h3><p>{current.source_page?'صفحة '+current.source_page:'النص المستخرج من المنهج'}</p></div></header><TextMarkPanel key={activeLesson.id+':'+(session?.id||'public')} lesson={activeLesson} section={current} userId={isStaff?session?.id:null}/></section>}
+                {textView!=='ar'&&<section className="study-step"><header className="study-step-header"><span className="study-step-number"><BookOpen size={16}/></span><div><h3>الفقرة الأصلية</h3><p>{current.source_page?'صفحة '+current.source_page:'النص المستخرج من المنهج'}</p></div></header><TextMarkPanel key={activeLesson.id+':'+(session?.id||'public')} lesson={activeLesson} section={current} sections={activeSections} voices={{ar:effectiveArVoice,en:effectiveEnVoice}} speed={speed} volume={listeningVolume} userId={isStaff?session?.id:null}/></section>}
                 {textView!=='en'&&<section className="study-step"><header className="study-step-header"><span className="study-step-number"><Languages size={16}/></span><div><h3>الترجمة العربية</h3><p>{current.translation_reviewed_at?'معتمدة من هيئة التدريس':current.content_ar?.trim()?'ترجمة آلية لم تُعتمد بعد':'غير متوفرة بعد'}</p></div></header><p dir="rtl" style={{whiteSpace:'pre-wrap'}}>{current.content_ar||'لم تُترجم الفقرة بعد.'}</p>{canReview&&<button className="outline-btn" onClick={editSection}><Pencil size={15}/> تعديل الترجمة</button>} {isAdmin&&!current.content_ar&&<button className="outline-btn" onClick={()=>setDialog('translate-one')}>ترجمة محلية</button>}</section>}
                 <button className="primary-btn" onClick={()=>play(track,'read')}><Headphones size={16}/> استمع إلى النص</button>
               </div>:<div className="no-lessons"><p>لا توجد فقرات في هذا الدرس.</p></div>}

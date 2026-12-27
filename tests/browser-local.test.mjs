@@ -5,7 +5,7 @@ import bcrypt from 'bcryptjs';
 const storage=()=>{const m=new Map();return {get length(){return m.size},key:i=>[...m.keys()][i],getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k)};};
 globalThis.sessionStorage=storage();globalThis.localStorage=storage();
 const {localDb:db}=await import('../src/lib/localDb.js');
-const {createQuizDraft,startQuiz,gradeQuiz,updateMistakes,validateQuestion}=await import('../src/lib/quizEngine.js');
+const {startQuiz,gradeQuiz,updateMistakes,validateQuestion}=await import('../src/lib/quizEngine.js');
 const {exportBrowserBackup,inspectBackup,restoreBrowserBackup}=await import('../src/lib/browserBackup.js');
 const rows=async q=>{const {data,error}=await q;if(error)throw error;return data;};
 test('local account, staff permissions, published curriculum, storage and encrypted restore',async()=>{
@@ -49,10 +49,12 @@ test('local account, staff permissions, published curriculum, storage and encryp
  const profile=await db.updateOwnProfile({username:'owner-new',display_name:'New owner'});assert.equal(profile.username,'owner-new');
  await db.auth.signOut();assert.ifError((await db.auth.signInWithPassword({email:'owner-new@accounts.kaada.invalid',password:'Example-strong-123'})).error);
 });
-test('quiz covers every mark, preserves correct answer after shuffle, and tracks mistakes',()=>{
+test('quiz covers every mark, preserves correct answer after shuffle, and tracks mistakes',async()=>{
  const marks=[{id:'a',page:1,spans:[{text:'Cellular respiration converts glucose into energy.'}]},{id:'b',page:2,spans:[{text:'Photosynthesis uses sunlight to produce oxygen and sugar.'}]},{id:'c',page:3,spans:[{text:'Mitochondria'}]}];
- const draft=createQuizDraft(marks);assert.equal(draft.length,marks.length);assert.ok(draft.slice(0,2).every(validateQuestion));assert.equal(validateQuestion(draft[2]),false);
- const quiz=startQuiz(draft.slice(0,2));assert.ok(quiz.every(q=>q.options.includes(q.answer)&&q.source.includes(q.answer)));
+ const {analyseMarks,pickExam}=await import('../src/lib/smartQuiz.js');
+ const plan=analyseMarks(marks,{bank:[]});assert.equal(plan.groups.length+plan.uncovered.length,marks.length);assert.deepEqual(plan.uncovered.map(m=>m.id),['c']);
+ const picked=pickExam(plan,{count:2});assert.deepEqual(picked.map(q=>q.page).sort(),[1,2]);
+ const quiz=startQuiz(picked);assert.ok(quiz.every(q=>validateQuestion(q)&&q.source.includes(q.answer)));
  const grade=gradeQuiz(quiz,{[quiz[0].id]:quiz[0].answer});assert.equal(grade.correct,1);assert.equal(grade.percent,50);assert.equal(updateMistakes([],grade.results).length,1);
 });
 

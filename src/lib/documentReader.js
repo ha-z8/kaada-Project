@@ -239,7 +239,7 @@ export function recordDocumentProgress(progress,track,page,unitKey,completed=fal
 }
 
 export const MARK_COLORS={yellow:'#f4d34b',green:'#55c78b',blue:'#64b5ed',pink:'#ec91bd',purple:'#b49aee',orange:'#f4a65d'};
-export const MARK_TYPES={normal:'عادي',important:'مهم',review:'للمراجعة',difficult:'صعب',definition:'مصطلح'};
+export const MARK_TYPES={normal:'عادي',important:'مهم',review:'للمراجعة',difficult:'صعب',unclear:'غير مفهوم',definition:'مصطلح'};
 /** Snap ranges to whole words, retaining exact UTF-16 positions in each PDF span. */
 export function snapWordRanges(ranges,spans){
  const out=[];

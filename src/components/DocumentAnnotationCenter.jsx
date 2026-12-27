@@ -1,7 +1,7 @@
 import {useMemo,useState} from 'react';
 import {Highlighter,Play,Trash2,MapPin,ListChecks,ChevronDown,ChevronUp} from 'lucide-react';
 import {annotationId,orderedAnnotations,MARK_COLORS,MARK_TYPES} from '../lib/documentReader.js';
-export default function DocumentAnnotationCenter({open,onToggle,tab,setTab,marks,queue,pageNo,track,playing,checked,onChecked,onPlay,onLocate,onRemove,onSaveQueue,categories=MARK_TYPES,customCategories={},onCategory,onQuiz}){
+export default function DocumentAnnotationCenter({open,onToggle,tab,setTab,marks,queue,pageNo,track,playing,checked,onChecked,onPlay,onLocate,onRemove,onSaveQueue,categories=MARK_TYPES,customCategories={},onCategory,onAssign,onQuiz}){
  const [search,setSearch]=useState(''),[category,setCategory]=useState('all'),[pageFilter,setPageFilter]=useState('all');
  const [editingCategories,setEditingCategories]=useState(false),[name,setName]=useState('');
  const items=tab==='saved'?marks:queue;
@@ -23,6 +23,7 @@ export default function DocumentAnnotationCenter({open,onToggle,tab,setTab,marks
  <button className="primary-btn" disabled={!selected.length||playing} onClick={()=>onPlay('checked')}><Play size={15}/> قراءة المختار ({selected.length})</button>
  <button className="outline-btn" disabled={!ordered.length||playing} onClick={()=>onPlay('all')}><Play size={15}/> قراءة الكل</button>
  <button className="outline-btn" disabled={!selected.length||playing} onClick={()=>onChecked([])}>إلغاء الاختيارات</button>
+ {tab==='saved'&&<select aria-label="نقل المختار إلى تصنيف" value="" disabled={!selected.length||playing} onChange={e=>onAssign(e.target.value)}><option value="" disabled>نقل المختار إلى تصنيف… ({selected.length})</option>{Object.entries(categories).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select>}
  {tab==='queue'&&<button className="outline-btn" disabled={!queue.length||playing} onClick={onSaveQueue}>حفظ التحديدات</button>}
  </div>
  <small className="subtle">القراءة بترتيب الكتاب · {track==='mixed'?'إنجليزي ثم عربي':track==='ar'?'العربية':'الإنجليزية'} · الفلاتر لا تغيّر ترتيب القراءة من هنا للنهاية.</small>
