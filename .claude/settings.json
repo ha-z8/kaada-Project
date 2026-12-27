@@ -11,10 +11,52 @@
         "source": "github",
         "repo": "heydamir/unslop"
       }
+    },
+    "graphify": {
+      "source": {
+        "source": "github",
+        "repo": "Graphify-Labs/graphify"
+      }
+    },
+    "21st-dev": {
+      "source": {
+        "source": "github",
+        "repo": "21st-dev/magic-mcp"
+      }
+    },
+    "hojas": {
+      "source": {
+        "source": "github",
+        "repo": "rakaga66/hojas-studio"
+      }
+    },
+    "claude-plugins-official": {
+      "source": {
+        "source": "github",
+        "repo": "anthropics/claude-plugins-official"
+      }
+    },
+    "humanizer": {
+      "source": {
+        "source": "github",
+        "repo": "blader/humanizer"
+      }
+    },
+    "ui-ux-pro-max-skill": {
+      "source": {
+        "source": "github",
+        "repo": "nextlevelbuilder/ui-ux-pro-max-skill"
+      }
     }
   },
   "enabledPlugins": {
     "ponytail@ponytail": true,
-    "unslop@heydamir": true
+    "unslop@heydamir": true,
+    "graphify@graphify": true,
+    "21st@21st-dev": true,
+    "hojas-studio@hojas": true,
+    "frontend-design@claude-plugins-official": true,
+    "humanizer@humanizer": true,
+    "ui-ux-pro-max@ui-ux-pro-max-skill": true
   }
 }
