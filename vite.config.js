@@ -38,6 +38,8 @@ function copyLocalTtsRuntimePlugin(outDir='dist'){
     await copyFile(resolve(directory,name),resolve(destination,name));
     files.push('/tts-runtime/'+name);
    }
+   // Arabic vowel model used before the light Arabic voice; copied from public/.
+   files.push('/tts-runtime/tashkeel-nano.onnx');
    await writeFile(resolve(destination,'manifest.json'),JSON.stringify({files},null,2));
   }
  };

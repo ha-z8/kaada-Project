@@ -1,5 +1,5 @@
 import {
- OFFLINE_VOICE_PACKS,OFFLINE_VOICE_EVENT,isOnDeviceVoice,findOfflineVoice,
+ OFFLINE_VOICE_PACKS,OFFLINE_VOICE_EVENT,SUPERTONIC_FILES,isOnDeviceVoice,findOfflineVoice,
  VOICE_GROUPS,uniqueVoiceModels
 } from './voiceManifest.js';
 // Neural ONNX and phonemizer are loaded only in a dedicated module worker.
@@ -57,7 +57,8 @@ function synthesizeInWorker(text,pack,modelBlob,config){
   workerRequests.set(id,{resolve,reject,timer});
   try{
    worker.postMessage({id,text,modelKey:pack.modelKey,modelBlob,config,
-    speakerId:pack.speakerId});
+    speakerId:pack.speakerId,tashkeel:pack.tashkeel===true,runtimeCache:RUNTIME_CACHE,
+    supertonic:pack.engine==='supertonic'?{lang:pack.lang,style:pack.style}:null});
   }catch(error){
    clearTimeout(timer);workerRequests.delete(id);
    reject(Error('تعذّر إرسال النموذج لمعالج الصوت: '+String(error?.message||error)));
@@ -94,7 +95,21 @@ async function fileOrNull(directory,name){
   return await handle.getFile();
  }catch{return null}
 }
+const supertonicName=file=>'supertonic-3.'+file.name;
+async function readSupertonic(){
+ try{
+  const directory=await modelDirectory(),files={};
+  // Every file is committed only after its hash matched, so size is enough here.
+  for(const file of SUPERTONIC_FILES){
+   const stored=await fileOrNull(directory,supertonicName(file));
+   if(stored?.size!==file.size)return null;
+   files[file.name]=stored;
+  }
+  return {modelBlob:files,config:null};
+ }catch{return null}
+}
 async function readInstalledModel(pack){
+ if(pack.engine==='supertonic')return readSupertonic();
  try{
   const directory=await modelDirectory();
   const marker=await fileOrNull(directory,pack.modelKey+'.ready.json');
@@ -175,10 +190,10 @@ export async function cacheTtsRuntime(){
  })().catch(e=>{cachedRuntimePromise=null;throw e});
  return cachedRuntimePromise;
 }
-async function downloadWeightsOnce(pack,dir,url){
+async function downloadWeightsOnce(pack,dir,url,{name=pack.modelKey+'.onnx',sha256=pack.sha256,size=0,done:before=0,all=0}={}){
  const response=await fetch(url,{cache:'no-store'});
  if(!response.ok||!response.body)throw Error('تعذّر تنزيل نموذج '+pack.label+' ('+response.status+').');
- const file=await dir.getFileHandle(pack.modelKey+'.onnx',{create:true});
+ const file=await dir.getFileHandle(name,{create:true});
  const output=await file.createWritable();
  const reader=response.body.getReader();
  const total=Number(response.headers.get('Content-Length')||0);
@@ -190,26 +205,44 @@ async function downloadWeightsOnce(pack,dir,url){
    loaded+=value.byteLength;
    if(loaded>1024*1024*1024)throw Error('حجم النموذج تجاوز الحد المسموح.');
    await output.write(value);
-   emit(pack,'downloading',loaded,total);
+   emit(pack,'downloading',before+loaded,all||total);
   }
   await output.close();
-  if(loaded<MIN_MODEL_SIZE)throw Error('النموذج الصوتي الذي وصل غير مكتمل.');
-  if(pack.sha256){const stored=await file.getFile();const bytes=await crypto.subtle.digest('SHA-256',await stored.arrayBuffer());const hash=Array.from(new Uint8Array(bytes),x=>x.toString(16).padStart(2,'0')).join('');if(hash!==pack.sha256)throw Error('لم يتطابق النموذج مع بصمته الأصلية.');}
+  if(size?loaded!==size:loaded<MIN_MODEL_SIZE)throw Error('النموذج الصوتي الذي وصل غير مكتمل.');
+  if(sha256){const stored=await file.getFile();const bytes=await crypto.subtle.digest('SHA-256',await stored.arrayBuffer());const hash=Array.from(new Uint8Array(bytes),x=>x.toString(16).padStart(2,'0')).join('');if(hash!==sha256)throw Error('لم يتطابق النموذج مع بصمته الأصلية.');}
  }catch(error){
   await output.abort().catch(()=>{});
-  await dir.removeEntry(pack.modelKey+'.onnx').catch(()=>{});
+  await dir.removeEntry(name).catch(()=>{});
   throw error;
  }
 }
-async function downloadWeights(pack,dir){
+async function downloadWeights(pack,dir,target){
  const urls=[pack.modelUrl,pack.modelUrl+'?download=true',...(pack.modelFallbackUrls||[])];
  let last;
- for(const url of urls){if(offline())throw Error('انقطع الاتصال أثناء تنزيل الصوت. أعد المحاولة عند الاتصال.');try{return await downloadWeightsOnce(pack,dir,url);}catch(e){if(e?.name==='QuotaExceededError'||/quota exceeded/i.test(String(e?.message)))throw Error('مساحة تخزين الموقع غير كافية لتنزيل الصوت. حرر مساحة من الجهاز أو المتصفح ثم أعد المحاولة.');last=e;}}
+ for(const url of urls){if(offline())throw Error('انقطع الاتصال أثناء تنزيل الصوت. أعد المحاولة عند الاتصال.');try{return await downloadWeightsOnce(pack,dir,url,target);}catch(e){if(e?.name==='QuotaExceededError'||/quota exceeded/i.test(String(e?.message)))throw Error('مساحة تخزين الموقع غير كافية لتنزيل الصوت. حرر مساحة من الجهاز أو المتصفح ثم أعد المحاولة.');last=e;}}
  throw Error('تعذّر تنزيل نموذج '+pack.label+' من مصدره بعد عدة محاولات. '+String(last?.message||''));
+}
+async function downloadSupertonic(pack){
+ const all=SUPERTONIC_FILES.reduce((sum,file)=>sum+file.size,0),dir=await modelDirectory();
+ const missing=[];let done=0;
+ for(const file of SUPERTONIC_FILES){
+  if((await fileOrNull(dir,supertonicName(file)))?.size===file.size)done+=file.size;else missing.push(file);
+ }
+ const estimate=await navigator.storage?.estimate?.().catch(()=>null);
+ if(estimate?.quota&&estimate.quota-(estimate.usage||0)<all-done+60*1024*1024)throw Error('أصوات الجودة العالية تحتاج نحو 460 ميجابايت فارغة. حرر مساحة ثم أعد المحاولة.');
+ await cacheTtsRuntime();
+ // Finished files stay, so an interrupted download continues from the next one.
+ for(const file of missing){
+  await downloadWeights({...pack,modelUrl:file.url,modelFallbackUrls:[]},dir,{name:supertonicName(file),sha256:file.sha256,size:file.size,done,all});
+  done+=file.size;
+ }
+ if(!await readSupertonic())throw Error('لم يتم التحقق من اكتمال الصوت المحلي.');
+ return true;
 }
 async function downloadModel(pack){
  if(await readInstalledModel(pack))return true;
  if(offline())throw Error('الصوت '+pack.label+' يحتاج تنزيلًا أوليًا أثناء الاتصال.');
+ if(pack.engine==='supertonic')return downloadSupertonic(pack);
  const estimate=await navigator.storage?.estimate?.().catch(()=>null);
  if(estimate?.quota&&estimate.quota-(estimate.usage||0)<70*1024*1024)throw Error('مساحة تخزين الموقع لا تكفي لهذا الصوت. يلزم تحرير مساحة قبل التنزيل.');
  await cacheTtsRuntime();
@@ -262,7 +295,7 @@ export async function installRecommendedOfflineVoices(){
   Number(Boolean(b.recommended))-Number(Boolean(a.recommended)));
  const checked=new Set();
  for(const pack of sorted){
-  if(pack.supported===false)continue;
+  if(pack.supported===false||pack.engine==='supertonic')continue;
   if(checked.has(pack.modelKey))continue;
   checked.add(pack.modelKey);
   if(offline())break;
@@ -291,7 +324,7 @@ export async function synthesizeOfflineVoice(text,id,{offlineOnly=false,cacheSco
   if(cacheScope){
    try{
     cache=await caches.open(AUDIO_CACHE);
-    const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify([cacheScope,pack.id,String(text)])));
+    const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify([cacheScope,pack.id,String(text),...(pack.tashkeel?['tashkeel-1']:[])])));
     key='/local-audio/'+encodeURIComponent(cacheScope)+'/'+Array.from(new Uint8Array(bytes),v=>v.toString(16).padStart(2,'0')).join('');
     const hit=await cache.match(key);if(hit)return hit.blob();
    }catch{throw Error('تعذّر فتح مخزن الصوت المحلي. تحقق من مساحة الجهاز وإعدادات المتصفح.');}

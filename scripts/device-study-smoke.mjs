@@ -10,7 +10,7 @@ try{
  browser=await chromium.launch();context=await browser.newContext();const page=await context.newPage();
  await page.goto(origin);await page.locator('main.page-content').waitFor({timeout:30000});await page.evaluate(()=>navigator.serviceWorker.ready.then(()=>true));await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
  await context.setOffline(true);await page.getByRole('button',{name:'مكتبتي المحلية'}).click();
- const upload=async(name,text)=>{await page.locator('.device-study input[type=file]').setInputFiles({name,mimeType:'text/plain',buffer:Buffer.from(text)});await page.locator('.device-reader h2').filter({hasText:name.replace('.txt','')}).waitFor({timeout:30000});};
+ const upload=async(name,text)=>{await page.locator('.device-study input[type=file]:enabled').waitFor({state:'attached'});await page.locator('.device-study input[type=file]').setInputFiles({name,mimeType:'text/plain',buffer:Buffer.from(text)});await page.locator('.device-reader h2').filter({hasText:name.replace('.txt','')}).waitFor({timeout:30000});};
  await upload('Offline first.txt','The optimal solution is 25 units.');await page.getByRole('button',{name:'تعديل الترجمة'}).click();await page.locator('.device-passage textarea').fill('الحل الأمثل هو ٢٥ وحدة.');await page.getByRole('button',{name:'حفظ التصحيح'}).click();await page.getByText('الحل الأمثل هو ٢٥ وحدة.',{exact:true}).waitFor();
  await upload('Offline second.txt','The second file contains another lesson.');
  await page.reload();await page.getByRole('button',{name:'مكتبتي المحلية'}).click();await page.locator('.device-course').filter({hasText:'Offline first'}).click();await page.getByText('الحل الأمثل هو ٢٥ وحدة.',{exact:true}).waitFor();assert.equal(await page.locator('.device-course').count(),2);

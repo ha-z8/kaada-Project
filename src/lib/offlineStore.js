@@ -85,11 +85,11 @@ export function offlineAudioKey(userId,path){
 }
 export async function readOfflineAudio(userId,path){
  const row=await get('media',offlineAudioKey(userId,path));
- return row?.audio instanceof Blob?row.audio:null;
+ return row?.audio instanceof Blob?row.audio:row?.audioBytes instanceof ArrayBuffer?new Blob([row.audioBytes],{type:row.audioType||'audio/mpeg'}):null;
 }
 export async function saveOfflineAudio(userId,path,audio){
  if(!(audio instanceof Blob)||audio.size===0)throw Error('ملف الصوت ناقص ولا يمكن حفظه.');
- await put('media',{key:offlineAudioKey(userId,path),audio,savedAt:Date.now()});
+ await put('media',{key:offlineAudioKey(userId,path),audioBytes:await audio.arrayBuffer(),audioType:audio.type,savedAt:Date.now()});
  changed();
  return audio;
 }

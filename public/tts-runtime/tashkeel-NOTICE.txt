@@ -1,0 +1,19 @@
+Tashkeel Nano 1.1M (commercial)
+Copyright 2026 Ahmad Mahmoud
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This model was trained on the following data. Please keep this notice
+when you redistribute the model.
+
+- Tashkeela: Arabic vocalized texts. T. Zerrouki and A. Balla, "Tashkeela:
+  Novel corpus of Arabic vocalized texts, data for auto-diacritization
+  systems", Data in Brief, 2017. Licence: GPL-2.0. Obtained via the CATT v2
+  release (https://github.com/abjadai/catt).
+- Arabic Wikipedia, dump 20231101.ar, by the Wikipedia contributors, via
+  https://huggingface.co/datasets/wikimedia/wikipedia. Licence: CC BY-SA
+  (and GFDL). Used as bare text and diacritized by CATT.
+- CATT (abjadai), https://github.com/abjadai/catt, Apache-2.0: the model
+  used to label the Wikipedia text.
+
+Whether the licence terms of training data extend to model weights is
+legally unsettled. This notice discloses the lineage; it is not legal advice.

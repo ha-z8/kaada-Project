@@ -5,16 +5,17 @@
  */
 import {createPiperPhonemize} from '../vendor/piperPhonemize.js';
 import {cleanVoiceText,modelPhonemeIds,validateVoiceWaveform} from './voiceText.js';
+export {validateVoiceWaveform};
 
 let ortPromise;
 let current=null;
 let initializePromise=null;
 
-const ortLibrary=async()=>{
+export const ortLibrary=async()=>{
  if(!ortPromise)ortPromise=import('onnxruntime-web');
  return ortPromise;
 };
-function toWav(pcm,sampleRate){
+export function toWav(pcm,sampleRate){
  const data=pcm instanceof Float32Array?pcm:Float32Array.from(pcm||[]);
  const ab=new ArrayBuffer(44+data.length*2),view=new DataView(ab);
  const writeString=(pos,str)=>{for(let i=0;i<str.length;i++)view.setUint8(pos+i,str.charCodeAt(i))};

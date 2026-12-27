@@ -5,7 +5,9 @@ try{
  const context=await browser.newContext({serviceWorkers:'allow'});
  const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(process.env.HSA_TEST_URL||'http://127.0.0.1:4173/',{waitUntil:'domcontentloaded'});
+ await page.getByRole('button',{name:'التخزين المحلي',exact:true}).click();
  await page.getByRole('dialog',{name:'التخزين المحلي'}).waitFor({timeout:30000});
+ await page.getByText('أدوات صاحب المنصة: الحساب والنسخ الاحتياطي',{exact:true}).click();
  await page.getByRole('dialog',{name:'التخزين المحلي'}).getByLabel('اسم المستخدم',{exact:true}).fill('hazzaa-test');
  await page.getByRole('dialog',{name:'التخزين المحلي'}).getByLabel('الاسم',{exact:true}).fill('اختبار محلي');
  await page.getByRole('dialog',{name:'التخزين المحلي'}).getByLabel('كلمة المرور',{exact:true}).fill('Local-password-1234');
@@ -25,7 +27,7 @@ try{
  await page.getByRole('button',{name:'التخزين المحلي'}).click();
  await page.getByRole('button',{name:'تصدير نسخة'}).waitFor();
  await page.getByRole('dialog',{name:'التخزين المحلي'}).getByRole('button',{name:'إغلاق',exact:true}).click();
- await page.getByRole('button',{name:'استيراد ملف دراسي',exact:true}).click();
+ await page.getByRole('button',{name:'إضافة مادة',exact:true}).click();
  await page.getByLabel('اسم المادة',{exact:true}).fill('Biology PDF test');
  await page.getByRole('button',{name:'إضافة المادة',exact:true}).click();
  const stream='BT /F1 14 Tf 60 710 Td (Cellular respiration converts glucose into energy.) Tj 0 -28 Td (Photosynthesis uses sunlight to produce oxygen and sugar.) Tj ET';

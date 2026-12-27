@@ -12,10 +12,10 @@ test('missing neural voice reports preparation and never invokes a browser voice
  try{const message=await new Promise(resolve=>speakAdaptiveParts([{lang:'ar-SA',text:'مرحبا'}],1,()=>{},()=>resolve('unexpected success'),resolve,{ar:INDEPENDENT_VOICE_IDS.ar}));assert.match(message,/جهّز صوت/);assert.equal(called,false);}
  finally{if(oldWindow===undefined)delete globalThis.window;else globalThis.window=oldWindow;}
 });
-test('one distinct male and female model is exposed per language',()=>{
+test('one light and one high-quality voice is exposed per gender and language',()=>{
  for(const lang of ['ar','en']){
   const groups=compatibleVoiceGroups({},lang,{[INDEPENDENT_VOICE_IDS[lang]]:true});
-  assert.equal(groups.male.length,1);assert.equal(groups.female.length,1);assert.equal(groups.other.length,0);
+  for(const group of [groups.male,groups.female])assert.deepEqual(group.map(v=>v.quality==='studio'),[false,true]);assert.equal(groups.other.length,0);
   assert.notEqual(groups.male[0].id,groups.female[0].id);assert.equal(groups.male[0].ready,true);
  }
 });

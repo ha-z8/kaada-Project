@@ -5,7 +5,7 @@ import {chromium,firefox,webkit} from 'playwright';
 import {build} from 'esbuild';
 import {writeFile,unlink} from 'node:fs/promises';
 const testAsset='dist/__selection-compatibility-test.mjs';
-const bundle=await build({stdin:{contents:"export {translateDocumentSelection} from './src/lib/selectionTranslation.js'; export {saveOfflineSnapshot,saveOfflineDocument,readOfflineDocument,readOfflineSnapshot} from './src/lib/offlineStore.js';",resolveDir:process.cwd(),sourcefile:'offline-test-entry.js'},bundle:true,format:'esm',platform:'browser',write:false,define:{'import.meta.env':'{}'}});
+const bundle=await build({stdin:{contents:"export {translateDocumentSelection} from './src/lib/selectionTranslation.js';",resolveDir:process.cwd(),sourcefile:'offline-test-entry.js'},bundle:true,format:'esm',platform:'browser',write:false,define:{'import.meta.env':'{}'}});
 await writeFile(testAsset,bundle.outputFiles[0].text);
 
 const origin='http://127.0.0.1:4173';
@@ -36,9 +36,11 @@ async function verify({name,engine,viewport,isMobile=false,hasTouch=false}){
  const context=await browser.newContext({viewport,isMobile,hasTouch});
  const page=await context.newPage();
  const errors=[],autoDownloads=[],failedRequests=[];
- const surveyTest=name==='Chromium desktop';let submittedSurvey=[];
+ const surveyTest=name==='Chromium desktop';
  const mockSurvey={id:1,version:900001,revision:1,published:true,title:'Offline survey fixture',description:'Synthetic fixture',questions:['Offline question fixture']};
- if(surveyTest)await context.route(/\/rest\/v1\/site_feedback_(form|responses)(?:\?|$)/,async route=>{const req=route.request(),headers={'access-control-allow-origin':'*','access-control-allow-methods':'GET,POST,OPTIONS','access-control-allow-headers':req.headers()['access-control-request-headers']||'authorization,apikey,x-client-info,content-type,prefer,accept-profile,content-profile,x-supabase-api-version'};if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});if(req.url().includes('site_feedback_form'))return route.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify([mockSurvey])});if(req.method()==='POST'){submittedSurvey.push(req.postDataJSON());return route.fulfill({status:201,headers,body:''});}return route.fulfill({status:200,headers,contentType:'application/json',body:'[]'});});
+ // The site has no feedback server: answers live in this browser's own database.
+ const readRow=(...source)=>page.evaluate(([name,store,key])=>new Promise((resolve,reject)=>{const open=indexedDB.open(name);open.onerror=()=>reject(open.error);open.onsuccess=()=>{const db=open.result,read=db.transaction(store).objectStore(store).get(key);read.onsuccess=()=>{db.close();resolve(read.result)};read.onerror=()=>reject(read.error);};}),source);
+ const savedAnswers=async()=>(await readRow('hsa-browser-local-v1','state','main')).tables.site_feedback_responses;
  page.on('requestfailed',request=>failedRequests.push({url:request.url(),failure:request.failure()}));
  page.on('pageerror',error=>errors.push(String(error)));
  page.on('request',request=>{
@@ -120,18 +122,30 @@ async function verify({name,engine,viewport,isMobile=false,hasTouch=false}){
   });
   if(surveyTest)await page.getByRole('button',{name:'تقييم المنصة',exact:true}).waitFor({state:'visible',timeout:15000});
   // Only synthetic browser-local data, never write to the live academic database.
-  await page.evaluate(async()=>{
-   const {saveOfflineSnapshot,saveOfflineDocument}=await import('/__selection-compatibility-test.mjs');
+  await page.evaluate(async survey=>{
    const subject='00000000-0000-4000-8000-000000000011',lesson='00000000-0000-4000-8000-000000000012',section='00000000-0000-4000-8000-000000000013',path=subject+'/'+lesson+'/source.pdf';
    const content='BT /F1 18 Tf 40 120 Td (Offline PDF test) Tj ET';
    const objects=['<< /Type /Catalog /Pages 2 0 R >>','<< /Type /Pages /Kids [3 0 R] /Count 1 >>','<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>','<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>','<< /Length '+content.length+' >>\nstream\n'+content+'\nendstream'];
    let pdf='%PDF-1.4\n',offsets=[0];objects.forEach((o,i)=>{offsets.push(pdf.length);pdf+=(i+1)+' 0 obj\n'+o+'\nendobj\n'});const xref=pdf.length;pdf+='xref\n0 6\n0000000000 65535 f \n'+offsets.slice(1).map(x=>String(x).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF\n';
    // Convert explicit line-break escapes to real PDF line breaks before offsets are calculated above.
-   await saveOfflineSnapshot('site-settings',{homePage:'home',publicPages:['home','reader','about','subjects']});
-   await saveOfflineSnapshot('library:public',{subjects:[{id:subject,title:'Offline test subject',description:'',created_at:'2026-01-01'}],lessons:[{id:lesson,subject_id:subject,title:'Offline test lesson',position:0,source_filename:'fixture.pdf',is_published:true}],sections:[{id:section,lesson_id:lesson,position:0,source_page:1,content_en:'Offline PDF test',content_ar:'اختبار ملف محفوظ',explanation_ar:'شرح محفوظ',explanation_en:'Saved explanation'}],progress:[]});
-   await saveOfflineSnapshot('document-access:'+lesson,{source_path:path});
-   await saveOfflineDocument('public',path,new Blob([pdf],{type:'application/pdf'}));
-  });
+   // Same database, tables and file key the running site reads from.
+   const db=await new Promise((resolve,reject)=>{const open=indexedDB.open('hsa-browser-local-v1');open.onsuccess=()=>resolve(open.result);open.onerror=()=>reject(open.error);});
+   await new Promise((resolve,reject)=>{
+    const tx=db.transaction(['state','assets'],'readwrite'),state=tx.objectStore('state'),read=state.get('main');
+    read.onsuccess=()=>{
+     const s=read.result,t=s.tables;
+     t.subjects.push({id:subject,title:'Offline test subject',description:'',created_at:'2026-01-01'});
+     t.lessons.push({id:lesson,subject_id:subject,title:'Offline test lesson',position:0,source_filename:'fixture.pdf',source_path:path,is_published:true,created_at:'2026-01-01'});
+     t.sections.push({id:section,lesson_id:lesson,position:0,source_page:1,content_en:'Offline PDF test',content_ar:'اختبار ملف محفوظ',created_at:'2026-01-01'});
+     t.study_document_publications.push({lesson_id:lesson,source_path:path,published_at:'2026-01-01'});
+     if(survey)t.site_feedback_form=[survey];
+     state.put(s,'main');
+     tx.objectStore('assets').put({key:'study-source/'+path,bucket:'study-source',path,bytes:new TextEncoder().encode(pdf).buffer,type:'application/pdf'});
+    };
+    tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error);
+   });
+   db.close();
+  },surveyTest?mockSurvey:null);
   await context.setOffline(true);
   try{
    await page.reload({waitUntil:'domcontentloaded',timeout:25000});
@@ -182,22 +196,24 @@ async function verify({name,engine,viewport,isMobile=false,hasTouch=false}){
    await page.locator('input[name="rating-0"][value="5"]').check();
    await page.getByRole('button',{name:/إضافة ملاحظة/}).click();
    await page.locator('#survey-text-0').fill('Offline feedback note');
-   await page.waitForFunction(async()=>{const {readOfflineSnapshot}=await import('/__selection-compatibility-test.mjs');const a=await readOfflineSnapshot('feedback:draft:900001');return a?.[0]?.note==='Offline feedback note';});
+   let draft;for(let i=0;i<40&&draft?.value?.[0]?.note!=='Offline feedback note';i++){await delay(250);draft=await readRow('hsa-study-offline-v1','snapshots','feedback:draft:900001');}
+   assert.equal(draft?.value?.[0]?.note,'Offline feedback note','Draft was not kept on the device');
    await page.reload({waitUntil:'domcontentloaded',timeout:25000});
    await page.getByRole('button',{name:'تقييم المنصة',exact:true}).click({timeout:15000});
    await page.waitForFunction(()=>document.querySelector('input[name="rating-0"][value="5"]')?.checked===true);
    assert.equal(await page.locator('#survey-text-0').inputValue(),'Offline feedback note');
-   await page.getByRole('button',{name:'حفظ للإرسال لاحقًا'}).click();
-   await page.getByRole('heading',{name:'تم حفظ تقييمك على الجهاز'}).waitFor({state:'visible'});
-   assert.equal(submittedSurvey.length,0,'Survey was submitted while offline');
+   assert.equal((await savedAnswers()).length,0,'Draft was recorded as an answer before saving');
+   await page.getByRole('button',{name:'حفظ التقييم',exact:true}).click();
+   const thanks=page.getByRole('heading',{name:'شكرًا لك، رأيك يصنع الفرق.'});
+   await thanks.waitFor({state:'visible',timeout:15000});
    await page.reload({waitUntil:'domcontentloaded',timeout:25000});
    await page.getByRole('button',{name:'تقييم المنصة',exact:true}).click({timeout:15000});
-   await page.getByRole('heading',{name:'تم حفظ تقييمك على الجهاز'}).waitFor({state:'visible'});
+   await thanks.waitFor({state:'visible',timeout:15000});
    await context.setOffline(false);
-   await page.getByRole('heading',{name:'شكرًا لك، رأيك يصنع الفرق.'}).waitFor({state:'visible',timeout:25000});
-   assert.equal(submittedSurvey.length,1,'Expected one queued survey POST');
-   assert.equal(submittedSurvey[0].answers[0].rating,5);assert.equal(submittedSurvey[0].answers[0].note,'Offline feedback note');
-   process.stdout.write('PASS Chromium survey offline draft, reload, durable queue and reconnect (mock API)\n');
+   const saved=await savedAnswers();
+   assert.equal(saved.length,1,'Expected one saved survey answer');
+   assert.equal(saved[0].answers[0].rating,5);assert.equal(saved[0].answers[0].note,'Offline feedback note');
+   process.stdout.write('PASS Chromium survey offline draft, reload and single durable local answer\n');
   }
   assert.equal(errors.length,0,name+': offline JavaScript error: '+errors.join('; '));
   process.stdout.write('PASS '+name+' (online, About, mobile layout, offline shell)\n');

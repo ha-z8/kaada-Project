@@ -49,7 +49,11 @@ export function normalizeSidebarMenu(input){
  if(!groups.length)groups.push({id:'primary',title:'القائمة الرئيسية',items:[]});
  // Every existing destination remains reachable after a corrupted or partial edit.
  for(const page of SIDEBAR_PAGES){
-  if(!seen.has(page.id))groups[0].items.push({id:page.id,label:page.label});
+  if(seen.has(page.id))continue;
+  // Learner pages belong beside the library; management pages beside the settings.
+  const beside=page.access==='all'?['home','reader','about']:['site-settings','accounts'];
+  const target=groups.find(g=>g.items.some(i=>beside.includes(i.id)))||groups[0];
+  target.items.push({id:page.id,label:page.label});
  }
  return {groups};
 }

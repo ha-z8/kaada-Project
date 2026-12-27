@@ -45,7 +45,7 @@ export default function SidebarMenuEditor({value,onChange}){
  return <div className="sidebar-menu-editor">
   <div className="settings-inline-heading">
    <div><h3><Layers3 size={19}/> القائمة الجانبية اليمنى</h3>
-    <p className="helper-text">رتّب القوائم والصفحات، وأنشئ قوائم جديدة، وغيّر أسماءها. تظهر التغييرات لجميع المستخدمين بعد الحفظ.</p>
+    <p className="helper-text">رتّب القوائم والصفحات، وأنشئ قوائم جديدة، وغيّر أسماءها. تظهر التغييرات في هذا المتصفح بعد الحفظ.</p>
    </div>
    <button type="button" className="outline-btn" disabled={groups.length>=10} onClick={addGroup}><FolderPlus size={17}/> إضافة قائمة</button>
   </div>
