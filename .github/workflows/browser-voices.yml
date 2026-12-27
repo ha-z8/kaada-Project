@@ -1,0 +1,28 @@
+name: Four browser neural voices
+on:
+  workflow_dispatch:
+  push:
+    branches: [browser-local-quiz]
+    paths: ['.github/workflows/browser-voices.yml', 'tests/browser-voice-smoke.mjs', 'src/lib/voiceManifest.js', 'src/lib/offlineVoice.js', 'src/lib/piperWorker.js', 'src/components/VoiceCompatibilitySetup.jsx']
+jobs:
+  voice:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        voice: ['piper:ar_JO-kareem-medium', 'piper:hsa-emirati-female', 'piper:en_US-joe-medium', 'piper:en_GB-alba-medium']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright-core install --with-deps chromium
+      - run: |
+          npx vite preview --host 127.0.0.1 --port 4173 >/tmp/hsa-preview.log 2>&1 &
+          for i in {1..30}; do curl -fsS http://127.0.0.1:4173/ && break; sleep 1; done
+          node tests/browser-voice-smoke.mjs
+        env:
+          HSA_VOICE_ID: ${{ matrix.voice }}

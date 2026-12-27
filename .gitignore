@@ -12,3 +12,5 @@ HSA Study Data/
 *.sqlite-wal
 *.sqlite-shm
 *.import-*/
+*.hsa
+hsa-cloud-backup*

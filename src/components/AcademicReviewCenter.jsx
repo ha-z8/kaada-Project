@@ -2,7 +2,7 @@ import {useState,useMemo,useEffect} from 'react';
 import {CheckCircle2,BookOpen,Search,Languages,Trash2,ShieldCheck} from 'lucide-react';
 import HsaLoader from './HsaLoader.jsx';
 import {notifyUser,useNotice} from '../lib/notifications.js';
-import {assessArabicTranslation} from '../../cloudflare/kaada-study-ai/quality.js';
+import {assessArabicTranslation} from '../lib/translationQuality.js';
 export default function AcademicReviewCenter({sections,onSave,onOriginal,onDelete,onTranslate}){
  const [filter,setFilter]=useState('pending'),[query,setQuery]=useState(''),[id,setId]=useState(''),[draft,setDraft]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const visible=useMemo(()=>sections.filter(s=>(filter==='all'||(filter==='pending'?!(s.english_reviewed_at&&s.translation_reviewed_at):filter==='approved'?s.english_reviewed_at&&s.translation_reviewed_at:!s.content_ar?.trim()))&&(!query||[s.content_en,s.content_ar,String(s.source_page||'')].join(' ').toLowerCase().includes(query.toLowerCase()))),[sections,filter,query]);
