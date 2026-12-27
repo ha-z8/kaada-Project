@@ -1,0 +1,27 @@
+name: Capture previously published curriculum assets
+on:
+  push:
+    branches: [restore-public-catalog]
+    paths: ['.github/workflows/capture-public-assets.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: restore-public-catalog
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node migration/capture-public-assets.mjs
+        env:
+          PUBLIC_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9haWhqZ21tb3h2dW51eHR1Y2luIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTUzMzE2MjIsImV4cCI6MjExMDkwNzYyMn0.k16n4a2xmOqbuAfRnAR1V1rFO5U_JraMufBc5CmPAfM
+      - run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add public/initial-data/
+          git commit -m 'Archive verified previously public curriculum and team images'
+          git push origin HEAD:restore-public-catalog
