@@ -278,7 +278,8 @@ export function normalizeSocials(socials){
  }).filter(s=>s.url&&socialHref(s.platform,s.url));
 }
 export function normalizeSiteSettings(raw){
- const input=upgradeAboutDefaults(raw&&typeof raw==='object'&&!Array.isArray(raw)?raw:{});
+ // Saved editorial content is authoritative; only missing values use defaults.
+ const input=raw&&typeof raw==='object'&&!Array.isArray(raw)?raw:{};
  const output={...DEFAULT_SITE_SETTINGS};
  // Missing legacy value is enabled; only a true Boolean false disables the narrator.
  output.aboutNarrationEnabled=input.aboutNarrationEnabled!==false;
