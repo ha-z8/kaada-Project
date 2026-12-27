@@ -89,7 +89,12 @@ function offlineManifestPlugin(outDir='dist',desktop=false){
   }
  };
 }
-export default defineConfig(({mode})=>{const desktop=mode==='desktop',outDir=desktop?'dist-desktop':'dist';return ({
+export default defineConfig(async ({mode})=>{const desktop=mode==='desktop',outDir=desktop?'dist-desktop':'dist';
+ const netlify=await readFile(resolve('netlify.toml'),'utf8');
+ const csp=netlify.match(/^\s*Content-Security-Policy\s*=\s*"([^"]+)"\s*$/m)?.[1];
+ if(process.env.HSA_TEST_PRODUCTION_HEADERS&&!csp)throw Error('Missing production CSP');
+ return ({
+ ...(process.env.HSA_TEST_PRODUCTION_HEADERS?{preview:{headers:{'Content-Security-Policy':csp.replace('; upgrade-insecure-requests','')}}}:{}),
  plugins:[react(),tailwindcss(),copyLocalTtsRuntimePlugin(outDir),copyTranslationRuntimePlugin(outDir),offlineManifestPlugin(outDir,desktop)],
  worker:{format:'es'},
  // Source maps stay unavailable in production; bundle identifiers and styles

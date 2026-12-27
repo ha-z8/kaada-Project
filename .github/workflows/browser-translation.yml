@@ -17,6 +17,6 @@ jobs:
       - run: npm run build
       - run: npx playwright-core install --with-deps chromium
       - run: |
-          npx vite preview --host 127.0.0.1 --port 4173 >/tmp/hsa-preview.log 2>&1 &
+          HSA_TEST_PRODUCTION_HEADERS=1 npx vite preview --host 127.0.0.1 --port 4173 >/tmp/hsa-preview.log 2>&1 &
           for i in {1..30}; do curl -fsS http://127.0.0.1:4173/ && break; sleep 1; done
           node tests/browser-translation-smoke.mjs

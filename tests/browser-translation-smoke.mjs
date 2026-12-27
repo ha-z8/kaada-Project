@@ -3,11 +3,15 @@ import assert from 'node:assert/strict';
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||chromium.executablePath(),headless:true,args:['--no-sandbox']});
 try{
  const context=await browser.newContext({serviceWorkers:'allow'}),page=await context.newPage();
+ page.on('console',m=>{if(['error','warning'].includes(m.type()))console.log('browser '+m.type()+':',m.text().replace(/https?:\/\/[^\s]+/g,'[URL]').slice(0,500))});
+ page.on('pageerror',e=>console.log('page error:',e.message));
+ page.on('requestfailed',r=>{try{const u=new URL(r.url());console.log('request failed',u.origin+u.pathname,r.failure()?.errorText)}catch{}});
  await page.goto(process.env.HSA_TEST_URL||'http://127.0.0.1:4173/',{waitUntil:'domcontentloaded'});
  const dialog=page.getByRole('dialog',{name:'التخزين المحلي'});
  await dialog.getByRole('button',{name:'تجهيز الترجمة المحلية',exact:true}).click({timeout:30000});
  await dialog.getByRole('button',{name:'تأكيد التنزيل',exact:true}).click();
- await dialog.getByRole('button',{name:'المترجم جاهز · إعادة التحقق',exact:true}).waitFor({timeout:600000});
+ const ready=dialog.getByRole('button',{name:'المترجم جاهز · إعادة التحقق',exact:true});
+ await Promise.race([ready.waitFor({timeout:600000}),page.getByText(/تعذّر التنفيذ تعذّر تشغيل المترجم المحلي|تعذّر تشغيل المترجم المحلي|تعطّل المترجم المحلي|تعذّر تنزيل محرك الترجمة/).first().waitFor({timeout:600000}).then(()=>{throw Error('Local translation setup reported an error')})]);
  console.log('English-to-Arabic local model downloaded and verified by the browser.');
  await dialog.getByLabel('اسم المستخدم',{exact:true}).fill('translation-test');
  await dialog.getByLabel('الاسم',{exact:true}).fill('Translation test');

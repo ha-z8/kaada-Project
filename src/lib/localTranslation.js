@@ -10,10 +10,10 @@ function request(type,text=''){
  if(!worker){
   if(typeof Worker==='undefined')throw Error('هذا الجهاز لا يدعم المترجم المحلي.');
   worker=new Worker(new URL('./localTranslationWorker.js',import.meta.url),{type:'module'});
-  worker.onmessage=e=>{const msg=e.data||{},req=requests.get(msg.id);if(!req)return;requests.delete(msg.id);clearTimeout(req.timer);msg.ok?req.resolve(msg.value):req.reject(Error('تعذّر تشغيل المترجم المحلي. تحقق من اكتمال تنزيله.'));if(!requests.size)idleTimer=setTimeout(()=>{if(!preparing&&!requests.size)dispose();},20000);};
+  worker.onmessage=e=>{const msg=e.data||{},req=requests.get(msg.id);if(!req)return;requests.delete(msg.id);clearTimeout(req.timer);if(msg.ok)req.resolve(msg.value);else{if(req.type==='prepare')console.warn('HSA local translation setup:',String(msg.error||'unknown').replace(/https?:\/\/[^\s]+/g,'[model URL]').slice(0,300));req.reject(Error('تعذّر تشغيل المترجم المحلي. تحقق من الاتصال والمساحة المتاحة ثم أعد التجهيز.'));}if(!requests.size)idleTimer=setTimeout(()=>{if(!preparing&&!requests.size)dispose();},20000);};
   worker.onerror=()=>dispose(Error('تعطّل المترجم المحلي. قد لا تكفي ذاكرة الجهاز.'));
  }
- return new Promise((resolve,reject)=>{const id=++sequence,timer=setTimeout(()=>dispose(Error('استغرق المترجم المحلي وقتًا طويلًا. جرّب نصًا أقصر.')),type==='prepare'?600000:120000);requests.set(id,{resolve,reject,timer});worker.postMessage({id,type,text});});
+ return new Promise((resolve,reject)=>{const id=++sequence,timer=setTimeout(()=>dispose(Error('استغرق المترجم المحلي وقتًا طويلًا. جرّب نصًا أقصر.')),type==='prepare'?600000:120000);requests.set(id,{resolve,reject,timer,type});worker.postMessage({id,type,text});});
 }
 export async function localTranslationReady(){
  try{const cache=await caches.open(LOCAL_TRANSLATION_CACHE),marker=await cache.match(LOCAL_TRANSLATION_READY);if(!marker)return false;const record=await marker.json();if(record.revision!==LOCAL_TRANSLATION_REVISION||!Array.isArray(record.files)||!record.files.length)return false;for(const url of record.files)if(!await cache.match(url))return false;return true;}catch{return false;}

@@ -1,0 +1,19 @@
+name: Verify deployed local edition
+on:
+  push:
+    branches: [browser-local-quiz]
+    paths: ['.github/workflows/browser-live-preview.yml']
+jobs:
+  live-translation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright-core install --with-deps chromium
+      - run: node tests/browser-translation-smoke.mjs
+        env:
+          HSA_TEST_URL: https://6b310abb1f48e57315232b11--kaada-pro.netlify.app/
