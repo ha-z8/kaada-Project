@@ -24,6 +24,36 @@ try{
  await page.getByText('@hazzaa-test',{exact:true}).first().waitFor({timeout:30000});
  await page.getByRole('button',{name:'التخزين المحلي'}).click();
  await page.getByRole('button',{name:'تصدير نسخة'}).waitFor();
+ await page.getByRole('dialog',{name:'التخزين المحلي'}).getByRole('button',{name:'إغلاق',exact:true}).click();
+ await page.getByRole('button',{name:'استيراد ملف دراسي',exact:true}).click();
+ await page.getByLabel('اسم المادة',{exact:true}).fill('Biology local test');
+ await page.getByRole('button',{name:'إضافة المادة',exact:true}).click();
+ await page.getByLabel('اختيار ملف دراسي').setInputFiles({name:'biology.txt',mimeType:'text/plain',buffer:Buffer.from('Cellular respiration converts glucose into energy. Photosynthesis uses sunlight to produce oxygen and sugar.\n\nAnimal cells contain mitochondria that generate energy. Plant cells contain chloroplasts that capture sunlight.')});
+ await page.getByText('ترجمة عربية تلقائية للملف كاملًا',{exact:true}).waitFor({timeout:30000});
+ await page.getByLabel(/ترجمة عربية تلقائية للملف كاملًا/).uncheck();
+ const description=page.getByLabel(/توليد وصف باللغتين عند حفظ المنهج/);if(await description.count())await description.uncheck();
+ await page.getByRole('button',{name:'حفظ المنهج',exact:true}).click();
+ await page.getByRole('button',{name:'النص والترجمة',exact:true}).click({timeout:30000});
+ await page.getByRole('button',{name:'حفظ الفقرة كاملة',exact:true}).click();
+ await page.getByRole('button',{name:/التحديدات \(1\)/}).click();
+ await page.getByPlaceholder('تصنيف جديد').fill('مراجعة الاختبار');
+ await page.getByRole('button',{name:'إضافة تصنيف',exact:true}).click();
+ await page.getByLabel('تصنيف النص المحدد').selectOption({label:'مراجعة الاختبار'});
+ await page.getByRole('button',{name:'حفظ الفقرة كاملة',exact:true}).click();
+ await page.getByRole('button',{name:'توليد اختبار',exact:true}).click();
+ const quiz=page.getByRole('dialog',{name:'مركز الاختبارات'});
+ console.log('Quiz dialog:',await quiz.count(),'page errors:',errors);
+ await quiz.getByLabel('التصنيف',{exact:true}).selectOption({label:'مراجعة الاختبار'});
+ await quiz.getByRole('button',{name:'توليد اختبار (1)',exact:true}).click();
+ // For a short selection, finish reviewing and supply plausible choices from the same text.
+ const question=quiz.getByLabel('السؤال',{exact:true});await question.fill('Which word completes: Cellular ____ converts glucose into energy?');
+ await quiz.getByLabel('الإجابة الصحيحة (من المصدر)',{exact:true}).fill('respiration');
+ await quiz.getByLabel('الخيارات (خيار واحد في كل سطر)',{exact:true}).fill('respiration\nPhotosynthesis\nglucose');
+ await quiz.getByRole('button',{name:'بدء الاختبار'}).click();
+ await quiz.getByRole('button',{name:/respiration/}).click();
+ await quiz.getByRole('button',{name:'إنهاء الاختبار'}).click();
+ await quiz.getByText('100%',{exact:true}).waitFor();
+ console.log('Chromium: added curriculum while offline, saved category, generated/graded quiz.');
  assert.equal(errors.length,0,errors.join('\n'));
  console.log('Chromium: owner setup, login, offline reload and backup controls passed.');
 }finally{await browser.close();}

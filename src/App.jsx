@@ -1,3 +1,4 @@
+import TextMarkPanel from './components/TextMarkPanel.jsx';
 import HsaLoader from './components/HsaLoader.jsx';
 import OriginalDocumentReader from './components/OriginalDocumentReader.jsx';
 import AcademicReviewCenter from './components/AcademicReviewCenter.jsx';
@@ -507,7 +508,7 @@ export default function App() {
     setSectionIndex(resumeIndex);
     const resumed=list[resumeIndex];
     const preferred=p?.audio_track||'mixed';
-    setTrack(targetSectionId?(speechParts(resumed,explainMode,'explain').length?explainMode:speechParts(resumed,'ar','explain').length?'ar':'en'):(speechParts(resumed,preferred,'read').length?preferred:(sourceLanguage(resumed?.content_en)==='ar'?'ar':'en')));
+    setTrack(targetSectionId?(speechParts(resumed,'mixed','read').length?'mixed':sourceLanguage(resumed?.content_en)==='ar'?'ar':'en'):(speechParts(resumed,preferred,'read').length?preferred:(sourceLanguage(resumed?.content_en)==='ar'?'ar':'en')));
     setPurpose('read');
     setSpeed(Number(p?.speed||1));
     // Opening the lesson counts as starting it, even before navigating to another paragraph.
@@ -1100,7 +1101,7 @@ export default function App() {
         </div>}
         {publicAllowed('home')&&screen==='home'&&<>
           <div className="home-hero">
-            <div className="hero-copy"><span className="hero-kicker"><Sparkles size={16}/> مساحتك للتعلم</span><h1>{siteSettings.heroLead} <span>{siteSettings.heroAccent}</span></h1><p>{siteSettings.tagline} — دروس مشتركة وشرح بلغتين واستماع صوتي، مع حفظ تقدم الدراسة على جهازك دون تسجيل.</p>
+            <div className="hero-copy"><span className="hero-kicker"><Sparkles size={16}/> مساحتك للتعلم</span><h1>{siteSettings.heroLead} <span>{siteSettings.heroAccent}</span></h1><p>{siteSettings.tagline} — دروس وترجمة بلغتين واستماع صوتي، مع حفظ تقدم الدراسة على جهازك دون تسجيل.</p>
             <div className="hero-actions">{isAdmin&&<button className="primary-btn" onClick={()=>setDialog(library.subjects.length?'import':'subject')}><Upload size={18}/> استيراد ملف دراسي</button>}{activeLesson&&<button className="light-btn" onClick={()=>openLesson(activeLesson.id)}>متابعة القراءة <ArrowLeft size={17}/></button>}</div>
             </div>
             <div className="hero-illustration" aria-hidden="true"><div className="hero-paper hero-paper-back"/><div className="hero-paper hero-paper-front"><div className="paper-dot"/><div className="paper-title-line"/><div className="paper-line"/><div className="paper-line short"/><div className="paper-separator"/><div className="paper-title-line cream"/><div className="paper-line"/><div className="paper-line tiny"/></div><div className="floating-headphones"><Headphones size={33}/></div></div>
@@ -1146,7 +1147,7 @@ export default function App() {
                   <div><span className="paragraph-label">{'المقطع '+(sectionIndex+1)+' من '+activeSections.length}</span><h2>النص والترجمة</h2></div>
                   <div className="paragraph-marker"><BookOpen size={21}/></div>
                 </div>
-                <section className="study-step"><header className="study-step-header"><span className="study-step-number"><BookOpen size={16}/></span><div><h3>الفقرة الأصلية</h3><p>{current.source_page?'صفحة '+current.source_page:'النص المستخرج من المنهج'}</p></div></header><p dir="auto" style={{whiteSpace:'pre-wrap'}}>{current.content_en}</p></section>
+                <section className="study-step"><header className="study-step-header"><span className="study-step-number"><BookOpen size={16}/></span><div><h3>الفقرة الأصلية</h3><p>{current.source_page?'صفحة '+current.source_page:'النص المستخرج من المنهج'}</p></div></header><TextMarkPanel key={activeLesson.id+':'+(session?.id||'public')} lesson={activeLesson} section={current} userId={isStaff?session?.id:null}/></section>
                 <section className="study-step"><header className="study-step-header"><span className="study-step-number"><Languages size={16}/></span><div><h3>الترجمة العربية</h3><p>{current.translation_reviewed_at?'معتمدة من هيئة التدريس':'تحتاج مراجعة'}</p></div></header><p dir="rtl" style={{whiteSpace:'pre-wrap'}}>{current.content_ar||'لم تُترجم الفقرة بعد.'}</p>{canReview&&<button className="outline-btn" onClick={editSection}><Pencil size={15}/> تعديل الترجمة</button>} {isAdmin&&!current.content_ar&&<button className="outline-btn" onClick={()=>setDialog('translate-one')}>ترجمة محلية</button>}</section>
                 <button className="primary-btn" onClick={()=>play(track,'read')}><Headphones size={16}/> استمع إلى النص</button>
               </div>:<div className="no-lessons"><p>لا توجد فقرات في هذا الدرس.</p></div>}
@@ -1221,7 +1222,7 @@ export default function App() {
       </form>
     </Modal>}
 
-    {isAdmin&&dialog==='import'&&<Modal wide title="استيراد درس جديد" subtitle="يُحفظ الملف الأصلي، ويمكن مراجعة النص المستخرج للمقاطع والشرح." onClose={()=>setDialog('')}>
+    {isAdmin&&dialog==='import'&&<Modal wide title="استيراد درس جديد" subtitle="يُحفظ الملف الأصلي، ويمكن مراجعة النص المستخرج للمقاطع والترجمة." onClose={()=>setDialog('')}>
       <div className="modal-body form-stack">
         <label>المادة الدراسية<select value={draft?.subject_id||subjectId||''} onChange={e=>{setSubjectDescriptionAuto(null);setSubjectId(e.target.value);setDraft(d=>d?{...d,subject_id:e.target.value}:d)}} disabled={!library.subjects.length}>
           {!library.subjects.length&&<option value="">أنشئ مادة أولًا</option>}
@@ -1237,8 +1238,8 @@ export default function App() {
           <div className="import-stats"><FileText size={17}/> {draft.file?.name||'نص أُدخل يدويًا'} — {importPreview.length} دروس — {importPreview.reduce((sum,c)=>sum+c.sections.length,0)} فقرات — لغة المصدر {sourceLanguage(draft.text)==='ar'?'العربية':'الإنجليزية'}</div>
           {!draft.pdfStudy&&<label className="checkbox-line"><input type="checkbox" checked={draft.autoChapters} onChange={e=>setDraft({...draft,autoChapters:e.target.checked})}/> اكتشاف الفصول والوحدات والمحاضرات بالعربية أو الإنجليزية تلقائيًا. ويمكن إيقافه لحفظ الملف كدرس واحد.</label>}
           {draft.pdfStudy&&<p className="helper-text">{draft.pdfStudy.totalPages} صفحة · تُحفظ كل فقرة مرتبطة بصفحتها.</p>}
-          <section className="curriculum-setting-card"><h3><Sparkles size={18}/> وصف المادة تلقائيًا</h3>{importHasContent?<><p className="curriculum-description-preview">ستُصاغ نبذة أكاديمية أصلية بالعربية والإنجليزية بعد حفظ المنهج، باستخدام خدمة التوليد الحالية.</p><label className="checkbox-line"><input type="checkbox" checked={shouldUpdateDescription} disabled={saving} onChange={e=>setSubjectDescriptionAuto(e.target.checked)}/> {importSubject?.description?.trim()?"تحديث وصف المادة باللغتين":"توليد وصف باللغتين عند حفظ المنهج"}</label></>:<p className="helper-text">لم يُستخرج نص كافٍ لتوليد وصف موثوق.</p>}</section><section className="auto-explanation-box">
-            <div className="auto-explanation-title"><Languages size={18}/><strong>ترجمة علمية تلقائية مع الشرح</strong></div>
+          <section className="curriculum-setting-card"><h3><Sparkles size={18}/> وصف المادة تلقائيًا</h3>{importHasContent?<><p className="curriculum-description-preview">ستُصاغ نبذة أكاديمية أصلية بالعربية والإنجليزية بعد حفظ المنهج، من عناوين الدروس باستخدام المترجم المحلي.</p><label className="checkbox-line"><input type="checkbox" checked={shouldUpdateDescription} disabled={saving} onChange={e=>setSubjectDescriptionAuto(e.target.checked)}/> {importSubject?.description?.trim()?"تحديث وصف المادة باللغتين":"توليد وصف باللغتين عند حفظ المنهج"}</label></>:<p className="helper-text">لم يُستخرج نص كافٍ لتوليد وصف موثوق.</p>}</section><section className="auto-explanation-box">
+            <div className="auto-explanation-title"><Languages size={18}/><strong>ترجمة علمية محلية</strong></div>
             <p>بعد رفع الملف، يُقسّم النص إلى مقاطع قصيرة متصلة بالمعنى وتُترجم جميع المقاطع إلى العربية تلقائيًا، مع الاحتفاظ بالنص الإنجليزي حرفيًا وبترتيبه.  في الوضع المدمج تسمع كل مقطع إنجليزيًا، ثم ترجمته العربية مباشرة، ثم المقطع التالي. الترجمات الآلية تحتاج مراجعة للمصطلحات العلمية.</p>
             <div className={'ai-service-status '+(aiReadiness.ready?'ai-service-ready':'ai-service-offline')}>
               {aiReadiness.checked?(aiReadiness.ready?<CheckCircle2 size={16}/>:<AlertTriangle size={16}/>):<HsaLoader size={16}/>}
