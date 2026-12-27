@@ -13,10 +13,10 @@ try{
  await page.waitForFunction(()=>Array.from(document.querySelectorAll('.about-team-section img')).filter(i=>i.complete&&i.naturalWidth>0).length===3);
  assert.equal(await photos.count(),3);
  await page.getByRole('button',{name:'تقييم المنصة',exact:true}).click();
- await page.getByText('هل يساعد الموقع على فهم المنهج بشكل مبسط؟',{exact:true}).waitFor();
- await page.getByText('هل يساعد الموقع على فهم المنهج بشكل اسرع ويوفر جهد اكثر؟',{exact:true}).waitFor();
+ await page.getByRole('heading',{name:'هل يساعد الموقع على فهم المنهج بشكل مبسط؟',exact:true}).waitFor();
+ await page.getByRole('heading',{name:'هل يساعد الموقع على فهم المنهج بشكل اسرع ويوفر جهد اكثر؟',exact:true}).waitFor();
  await page.getByRole('button',{name:'لوحة المذاكرة',exact:true}).click();
- await page.getByText('105',{exact:true}).waitFor();
+ await page.getByText('105',{exact:true}).first().waitFor();
  await page.getByRole('button',{name:'قارئ الدروس',exact:true}).click();
  await page.locator('.textLayer span').first().waitFor({timeout:30000});
  await page.getByRole('button',{name:'النص والترجمة',exact:true}).click();
@@ -29,7 +29,7 @@ try{
  await page.getByText('هزاع عبدالاله الهزاع',{exact:true}).waitFor({timeout:30000});
  assert.deepEqual(await snapshot(),expected);
  await page.getByRole('button',{name:'تقييم المنصة',exact:true}).click();
- await page.getByText('هل يساعد الموقع على فهم المنهج بشكل مبسط؟',{exact:true}).waitFor();
+ await page.getByRole('heading',{name:'هل يساعد الموقع على فهم المنهج بشكل مبسط؟',exact:true}).waitFor();
  await page.getByRole('button',{name:'قارئ الدروس',exact:true}).click();
  await page.locator('.textLayer span').first().waitFor({timeout:30000});
  assert.equal(errors.length,0,errors.join('\n'));console.log('Verified original team/photos, feedback, 105 sections / 33 translations, original PDF and offline reload.');
