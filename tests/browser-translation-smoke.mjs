@@ -31,8 +31,10 @@ try{
  await page.getByText('ترجمة عربية تلقائية للملف كاملًا',{exact:true}).waitFor({timeout:30000});
  const d=page.getByLabel(/توليد وصف باللغتين عند حفظ المنهج/);if(await d.count())await d.uncheck();
  await page.getByRole('button',{name:'حفظ وترجمة المنهج',exact:true}).click();
- await page.waitForFunction(()=>new Promise(resolve=>{const req=indexedDB.open('hsa-browser-local-v1',1);req.onerror=()=>resolve(false);req.onsuccess=()=>{const db=req.result,r=db.transaction('state','readonly').objectStore('state').get('main');r.onsuccess=()=>{const rows=r.result?.tables?.sections||[];resolve(rows.length>0&&rows.every(row=>/[\u0600-\u06ff]/u.test(row.content_ar||'')));db.close()};r.onerror=()=>{db.close();resolve(false)};};}),{},{timeout:240000});
- const rows=await page.evaluate(()=>new Promise(resolve=>{const req=indexedDB.open('hsa-browser-local-v1',1);req.onsuccess=()=>{const db=req.result,r=db.transaction('state','readonly').objectStore('state').get('main');r.onsuccess=()=>{resolve(r.result.tables.sections.map(x=>({source:x.content_en,translation:x.content_ar,reviewed:!!x.translation_reviewed_at})));db.close()};};}));
- assert.ok(rows.length>0&&rows.every(x=>x.translation&&!x.reviewed));
+ const readRows=()=>page.evaluate(()=>new Promise((resolve,reject)=>{const request=indexedDB.open('hsa-browser-local-v1',1);request.onerror=()=>reject(request.error);request.onsuccess=()=>{const db=request.result,r=db.transaction('state','readonly').objectStore('state').get('main');r.onsuccess=()=>{resolve((r.result?.tables?.sections||[]).map(x=>({source:x.content_en,translation:x.content_ar,reviewed:!!x.translation_reviewed_at})));db.close()};r.onerror=()=>{db.close();reject(r.error)};};}));
+ let rows=[];const deadline=Date.now()+240000;
+ while(Date.now()<deadline){rows=await readRows();if(rows.length&&rows.every(x=>/[\u0600-\u06ff]/u.test(x.translation||'')))break;await new Promise(r=>setTimeout(r,1000));}
+ console.log('Persisted fixture rows:',JSON.stringify(rows));
+ assert.ok(rows.length>0&&rows.every(x=>/[\u0600-\u06ff]/u.test(x.translation||'')&&!x.reviewed));
  console.log('PASS locally translated and stored a new curriculum with networking disabled:',JSON.stringify(rows));
 }finally{await browser.close();}

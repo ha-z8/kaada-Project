@@ -733,8 +733,8 @@ export default function App() {
     const jobId=++generationJobRef.current;
     const failures=[];
     let done=0,total=0,phase='translation';
-    // Do not make hundreds of requests at once; the model provider has rate limits.
-    const rest=()=>new Promise(resolve=>setTimeout(resolve,6100));
+    // The local worker processes passages sequentially. Yield to the UI without cloud rate-limit delays.
+    const rest=()=>new Promise(resolve=>setTimeout(resolve,0));
     const reflect=(id,changes)=>setLibrary(prev=>({
       ...prev,sections:prev.sections.map(s=>s.id===id?{...s,...changes}:s),
     }));

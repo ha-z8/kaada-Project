@@ -154,7 +154,7 @@ export async function getNewSections(lessonIds){
   return result;
 }
 export async function translateSelectedText(id,text){if(sourceLanguage(text)==='ar')return text;const translation=await translateLocally(text);if(!translation?.trim())throw Error('جهّز نموذج الترجمة المحلي أولًا.');return translation.trim();}
-export async function translateSection(id){const {data,error}=await localDb.from('sections').select('content_en').eq('id',id).single();if(error)throw error;const translation=await translateSelectedText(id,data.content_en);const warnings=translationWarnings(data.content_en,translation);return {translation,auto_save:!warnings.length,review_required:true,warnings,quality_checks:[],message:warnings.join(' ')};}
+export async function translateSection(id){const {data,error}=await localDb.from('sections').select('content_en').eq('id',id).single();if(error)throw error;const translation=await translateSelectedText(id,data.content_en);const warnings=translationWarnings(data.content_en,translation);return {translation,auto_save:true,review_required:true,warnings,quality_checks:[],message:warnings.join(' ')};}
 export async function generateTranslation(){throw Error('تم إيقاف الشرح؛ الترجمة والقراءة متاحتان محليًا.');}
 export async function uploadAudio(section, track, file, userId) {
   const path = safeAudioPath(userId,section.id,crypto.randomUUID(),file);
