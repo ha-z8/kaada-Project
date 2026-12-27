@@ -69,19 +69,8 @@ test('original online voices are passed as the exact English and Arabic SpeechSy
  }
 });
 
-test('the voice panel and About share original voices and explicitly prepared compatibility voices',async()=>{
- const ui=await src('src/components/StudyAudioPanel.jsx');
- const about=await src('src/components/AboutNarration.jsx');
- const app=await src('src/App.jsx');
- assert.match(ui,/VOICE_NAMES\[language\]\[key\]\[index\]/);
- assert.match(ui,/onPreview\(language,id\)/);
- assert.match(ui,/title="الأصوات"/);
- assert.match(ui,/speaker\.localService===false/);
- assert.match(ui,/غير متوفر على هذا الجهاز/);
- assert.doesNotMatch(ui,/أصوات محلية إضافية/);
- assert.match(app,/narrationVoice=\{effectiveArVoice\}/);
- assert.match(about,/\{ar:voiceNameRef\.current\|\|'compat:ar'\}/);
- assert.match(about,/VoiceCompatibilitySetup/);
- assert.doesNotMatch(ui,/installOfflineVoice|OfflineModelCatalog|piper/);
- assert.doesNotMatch(app,/installOfflineVoice|OFFLINE_VOICE_PACKS/);
+test('all main playback panels use the same fixed on-device voices',async()=>{
+ const ui=await src('src/components/StudyAudioPanel.jsx');const about=await src('src/components/AboutNarration.jsx');const app=await src('src/App.jsx');
+ assert.match(ui,/أربعة أصوات عصبية/);assert.match(ui,/onPreview\(language,v\.id\)/);
+ assert.match(app,/narrationVoice=\{effectiveArVoice\}/);assert.match(about,/piper:ar_JO-kareem-medium/);assert.match(about,/VoiceCompatibilitySetup/);
 });

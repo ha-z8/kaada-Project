@@ -323,11 +323,11 @@ export async function loadSiteSettings(){
   if(!snapshot)throw Error('إعدادات المنصة غير محفوظة. افتحها متصلًا بالإنترنت مرة واحدة.');
   return normalizeSiteSettings(snapshot);
  };
- if(typeof navigator!=='undefined'&&navigator.onLine===false)return cached();
- const {supabase}=await import('./supabase.js');
- if(!supabase)return cached();
+ if(typeof navigator!=='undefined'&&false)return cached();
+ const {localDb}=await import('./localDb.js');
+ if(!localDb)return cached();
  try{
-  const {data,error}=await supabase.from('site_settings').select('content').eq('id',1).maybeSingle();
+  const {data,error}=await localDb.from('site_settings').select('content').eq('id',1).maybeSingle();
   if(error)throw error;
   const content=data?.content||DEFAULT_SITE_SETTINGS;
   await saveOfflineSnapshot('site-settings',content).catch(()=>{});
@@ -338,16 +338,16 @@ export async function loadSiteSettings(){
  }
 }
 export async function isCurrentSiteOwner(){
- const {supabase}=await import('./supabase.js');
- if(!supabase)return false;
- const {data:{session}}=await supabase.auth.getSession();
+ const {localDb}=await import('./localDb.js');
+ if(!localDb)return false;
+ const {data:{session}}=await localDb.auth.getSession();
  const uid=session?.user?.id;
  if(!uid)return false;
  const key='site-owner:'+uid;
  const cached=async()=>await readOfflineSnapshot(key)===true;
- if(navigator.onLine===false)return cached();
+ if(false)return cached();
  try{
-  const {data,error}=await supabase.rpc('is_site_owner');
+  const {data,error}=await localDb.rpc('is_site_owner');
   if(error)throw error;
   await saveOfflineSnapshot(key,data===true).catch(()=>{});
   return data===true;
@@ -357,16 +357,16 @@ export async function isCurrentSiteOwner(){
  }
 }
 export async function saveSiteSettings(raw){
- const {supabase}=await import('./supabase.js');
- if(!supabase)throw Error('الحفظ متاح بعد تهيئة قاعدة البيانات.');
- const {data:{session}}=await supabase.auth.getSession();
+ const {localDb}=await import('./localDb.js');
+ if(!localDb)throw Error('الحفظ متاح بعد تهيئة قاعدة البيانات.');
+ const {data:{session}}=await localDb.auth.getSession();
  const user=session?.user;
  if(!user)throw Error('يجب تسجيل الدخول بحساب موظف أولًا.');
  const pendingSettings=(await listOfflineEdits(user.id)).some(item=>item.entity==='site_settings');
  const desired=normalizeSiteSettings(raw);
  if(!desired.siteName||!desired.aboutTitle)throw Error('اسم المنصة وعنوان التعريف مطلوبان.');
  const owner=await isCurrentSiteOwner().catch(error=>{
-  if(navigator.onLine===false)return false;
+  if(false)return false;
   throw error;
  });
  // The database guard remains authoritative for every offline replay.
@@ -379,9 +379,9 @@ export async function saveSiteSettings(raw){
    ...(permissions.allow_admin_team?SITE_TEAM_FIELDS:[])
   ]);
   let rawStored;
-  if(navigator.onLine===false||pendingSettings)rawStored=await readOfflineSnapshot('site-settings');
+  if(false||pendingSettings)rawStored=await readOfflineSnapshot('site-settings');
   else{
-   const {data:row,error:readError}=await supabase.from('site_settings')
+   const {data:row,error:readError}=await localDb.from('site_settings')
     .select('content').eq('id',1).single();
    if(readError||!row)throw Error('تعذّر التحقق من صلاحيات المطور؛ لم تُحفظ التعديلات.');
    rawStored=row.content;
@@ -403,12 +403,12 @@ export async function saveSiteSettings(raw){
   }
   return {...normalizeSiteSettings({...old,...patch}),__offline_queued:true};
  };
- if(navigator.onLine===false||pendingSettings)return queue();
+ if(false||pendingSettings)return queue();
  const payload={content,updated_by:user.id,updated_at:new Date().toISOString()};
  try{
   const result=owner
-   ? await supabase.from('site_settings').upsert({id:1,...payload},{onConflict:'id'}).select('content').single()
-   : await supabase.from('site_settings').update(payload).eq('id',1).select('content').single();
+   ? await localDb.from('site_settings').upsert({id:1,...payload},{onConflict:'id'}).select('content').single()
+   : await localDb.from('site_settings').update(payload).eq('id',1).select('content').single();
   if(result.error)throw result.error;
   await saveOfflineSnapshot('site-settings',result.data?.content).catch(()=>{});
   return normalizeSiteSettings(result.data?.content);

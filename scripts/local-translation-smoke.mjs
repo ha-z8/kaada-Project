@@ -3,7 +3,7 @@ const origin='http://127.0.0.1:4175';const server=spawn(process.execPath,['node_
 try{let ready=false;for(let i=0;i<60;i++){try{if((await fetch(origin)).ok){ready=true;break}}catch{}await delay(250);}assert.ok(ready);
  const asset=(await readdir('dist/assets')).find(n=>/^localTranslationWorker-[\w-]+\.js$/.test(n));assert.ok(asset,'missing local translation worker');
  browser=await chromium.launch();const ctx=await browser.newContext();const page=await ctx.newPage();await page.goto(origin);await page.locator('main.page-content').waitFor();await page.evaluate(async()=>{await navigator.serviceWorker.ready;if(!navigator.serviceWorker.controller)await new Promise(resolve=>navigator.serviceWorker.addEventListener('controllerchange',resolve,{once:true}));});
- await page.getByRole('button',{name:'مركز الاتصال والمزامنة'}).click();await page.getByText('تجهيز الترجمة والصوت دون إنترنت',{exact:true}).click();await page.getByRole('button',{name:'تجهيز الترجمة المحلية',exact:true}).click();await page.locator('.compat-voice-confirm').getByRole('button',{name:'تأكيد التنزيل'}).click();
+ await page.getByRole('button',{name:'مركز الاتصال والمزامنة'}).click();await page.getByText('الترجمة المحلية',{exact:true}).click();await page.getByRole('button',{name:'تجهيز الترجمة المحلية',exact:true}).click();await page.locator('.compat-voice-confirm').getByRole('button',{name:'تأكيد التنزيل'}).click();
  await page.getByRole('button',{name:'المترجم جاهز · إعادة التحقق'}).waitFor({timeout:600000});
  const marker=await page.evaluate(async()=>Boolean(await (await caches.open('hsa-local-translation-v1')).match('/translation-runtime/ready-v1')));assert.ok(marker,'model preparation not confirmed');
  await ctx.setOffline(true);

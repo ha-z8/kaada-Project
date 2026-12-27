@@ -1,0 +1,22 @@
+name: Browser local translation
+on:
+  workflow_dispatch:
+  push:
+    branches: [browser-local-quiz]
+    paths: ['package.json', 'package-lock.json', 'vite.config.js', 'netlify.toml', '.github/workflows/browser-translation.yml', 'tests/browser-translation-smoke.mjs', 'src/lib/localTranslation*.js', 'src/lib/translationQuality.js']
+jobs:
+  translation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright-core install --with-deps chromium
+      - run: |
+          HSA_TEST_PRODUCTION_HEADERS=1 npx vite preview --host 127.0.0.1 --port 4173 >/tmp/hsa-preview.log 2>&1 &
+          for i in {1..30}; do curl -fsS http://127.0.0.1:4173/ && break; sleep 1; done
+          node tests/browser-translation-smoke.mjs

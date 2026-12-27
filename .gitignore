@@ -5,3 +5,14 @@ dist/
 .env.*.local
 .DS_Store
 *.log
+dist-desktop/
+release-desktop/
+HSA Study Data/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.import-*/
+*.hsa
+hsa-cloud-backup*
+
+.netlify/

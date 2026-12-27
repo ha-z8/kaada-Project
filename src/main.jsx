@@ -1,3 +1,4 @@
+import {localDb} from './lib/localDb.js';
 import NotificationCenter from './components/NotificationCenter.jsx';
 import {captureInstallPrompt} from './lib/pwaInstall.js';
 import {installIncidentCapture,recordIncident} from './lib/incidents.js';
@@ -13,7 +14,7 @@ captureInstallPrompt();
 showCopyrightConsole();
 installIncidentCapture();
 
-createRoot(document.getElementById('root')).render(<React.StrictMode><NotificationCenter/><AppErrorBoundary><App /></AppErrorBoundary></React.StrictMode>);
+localDb.ready().then(()=>createRoot(document.getElementById('root')).render(<React.StrictMode><NotificationCenter/><AppErrorBoundary><App /></AppErrorBoundary></React.StrictMode>)).catch(e=>{document.getElementById('root').textContent='تعذّر فتح التخزين المحلي: '+e.message;});
 
 
 // Installation and static asset download happen once while connected. IndexedDB

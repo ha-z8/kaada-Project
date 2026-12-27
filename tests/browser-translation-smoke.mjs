@@ -1,0 +1,44 @@
+import {chromium} from 'playwright-core';
+import assert from 'node:assert/strict';
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||chromium.executablePath(),headless:true,args:['--no-sandbox']});
+try{
+ const context=await browser.newContext({serviceWorkers:'allow'}),page=await context.newPage();
+ page.on('console',m=>{if(['error','warning'].includes(m.type()))console.log('browser '+m.type()+':',m.text().replace(/https?:\/\/[^\s]+/g,'[URL]').slice(0,500))});
+ page.on('pageerror',e=>console.log('page error:',e.message));
+ page.on('requestfailed',r=>{try{const u=new URL(r.url());console.log('request failed',u.origin+u.pathname,r.failure()?.errorText)}catch{}});
+ await page.goto(process.env.HSA_TEST_URL||'http://127.0.0.1:4173/',{waitUntil:'domcontentloaded'});
+ const dialog=page.getByRole('dialog',{name:'التخزين المحلي'});
+ await dialog.getByRole('button',{name:'تجهيز الترجمة المحلية',exact:true}).click({timeout:30000});
+ await dialog.getByRole('button',{name:'تأكيد التنزيل',exact:true}).click();
+ const ready=dialog.getByRole('button',{name:'المترجم جاهز · إعادة التحقق',exact:true});
+ await Promise.race([ready.waitFor({timeout:600000}),page.getByText(/تعذّر التنفيذ تعذّر تشغيل المترجم المحلي|تعذّر تشغيل المترجم المحلي|تعطّل المترجم المحلي|تعذّر تنزيل محرك الترجمة/).first().waitFor({timeout:600000}).then(()=>{throw Error('Local translation setup reported an error')})]);
+ console.log('English-to-Arabic local model downloaded and verified by the browser.');
+ await dialog.getByLabel('اسم المستخدم',{exact:true}).fill('translation-test');
+ await dialog.getByLabel('الاسم',{exact:true}).fill('Translation test');
+ await dialog.getByLabel('كلمة المرور',{exact:true}).fill('Local-test-password-123');
+ await dialog.getByRole('button',{name:'إنشاء حساب المالك'}).click();
+ await dialog.getByText('تم إنشاء الحساب. أغلق النافذة وسجل الدخول.').waitFor();
+ await dialog.getByRole('button',{name:'إغلاق',exact:true}).click();
+ await page.getByRole('button',{name:'دخول المشرفين وهيئة التدريس'}).first().click();
+ await page.locator('input[autocomplete="username"]').fill('translation-test');
+ await page.locator('input[type=password]').fill('Local-test-password-123');
+ await page.locator('form').filter({has:page.locator('input[type=password]')}).locator('button[type=submit],button.primary-btn').first().click();
+ await page.getByText('@translation-test',{exact:true}).first().waitFor();
+ await page.evaluate(async()=>{await navigator.serviceWorker.ready;await new Promise(resolve=>navigator.serviceWorker.controller?resolve():navigator.serviceWorker.addEventListener('controllerchange',resolve,{once:true}))});
+ await context.setOffline(true);
+ await page.reload({waitUntil:'domcontentloaded'});
+ await page.getByText('@translation-test',{exact:true}).first().waitFor();
+ await page.getByRole('button',{name:'استيراد ملف دراسي',exact:true}).click();
+ await page.getByLabel('اسم المادة',{exact:true}).fill('English local translation');
+ await page.getByRole('button',{name:'إضافة المادة',exact:true}).click();
+ await page.getByLabel('اختيار ملف دراسي').setInputFiles({name:'test.txt',mimeType:'text/plain',buffer:Buffer.from('The student reads a book in the classroom. Water is essential for living organisms.')});
+ await page.getByText('ترجمة عربية تلقائية للملف كاملًا',{exact:true}).waitFor({timeout:30000});
+ const d=page.getByLabel(/توليد وصف باللغتين عند حفظ المنهج/);if(await d.count())await d.uncheck();
+ await page.getByRole('button',{name:'حفظ وترجمة المنهج',exact:true}).click();
+ const readRows=()=>page.evaluate(()=>new Promise((resolve,reject)=>{const request=indexedDB.open('hsa-browser-local-v1',1);request.onerror=()=>reject(request.error);request.onsuccess=()=>{const db=request.result,r=db.transaction('state','readonly').objectStore('state').get('main');r.onsuccess=()=>{resolve((r.result?.tables?.sections||[]).map(x=>({source:x.content_en,translation:x.content_ar,reviewed:!!x.translation_reviewed_at})));db.close()};r.onerror=()=>{db.close();reject(r.error)};};}));
+ let rows=[];const deadline=Date.now()+240000;
+ while(Date.now()<deadline){rows=await readRows();if(rows.length&&rows.every(x=>/[\u0600-\u06ff]/u.test(x.translation||'')))break;await new Promise(r=>setTimeout(r,1000));}
+ console.log('Persisted fixture rows:',JSON.stringify(rows));
+ assert.ok(rows.length>0&&rows.every(x=>/[\u0600-\u06ff]/u.test(x.translation||'')&&!x.reviewed));
+ console.log('PASS locally translated and stored a new curriculum with networking disabled:',JSON.stringify(rows));
+}finally{await browser.close();}

@@ -276,7 +276,7 @@ export function changeMarkRanges(existing,selected,spans,mode='replace'){
  return existing;
 }
 export function normalizedMark(mark){
- return {...mark,color:MARK_COLORS[mark.color]?mark.color:'yellow',type:MARK_TYPES[mark.type]?mark.type:'normal',note:String(mark.note||'').slice(0,2500)};
+ return {...mark,color:MARK_COLORS[mark.color]?mark.color:'yellow',type:MARK_TYPES[mark.type]||/^custom:[0-9a-f-]{36}$/i.test(mark.type)?mark.type:'normal',note:String(mark.note||'').slice(0,2500)};
 }
 export function selectionExplanationPlan(units,sections,track){
  const parts=[];

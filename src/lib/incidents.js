@@ -10,7 +10,7 @@ export function setIncidentContext(enabled,currentPage,writer){
 }
 let flushing=false;
 export async function flushIncidents(){
- if(flushing||!active||!write||!pending.length||navigator.onLine===false)return;
+ if(flushing||!active||!write||!pending.length||false)return;
  flushing=true;const batch=pending.slice(0,20);
  try{const result=await write(batch);if(!result?.error)pending=pending.filter(x=>!batch.includes(x))}
  catch{}finally{flushing=false}
@@ -27,13 +27,8 @@ export function pendingIncidents(){return pending.map(x=>({...x}))}
 export function classifyRequest(input,origin){
  try{
   const u=new URL(typeof input==='string'||input instanceof URL?input:input.url,origin);
-  if(u.hostname==='oaihjgmmoxvunuxtucin.supabase.co'){
-   if(u.pathname.includes('/platform_incidents'))return null;
-   if(u.pathname.includes('/account-control')||u.pathname.startsWith('/auth/'))return 'accounts';
-   if(u.pathname.startsWith('/storage/'))return 'storage';
-   return 'database';
-  }
-  if(u.hostname==='kaada-study-ai.kaada-p.workers.dev'||u.pathname.includes('/generate-explanation'))return 'ai';
+
+  if(u.pathname.includes('/generate-explanation'))return 'ai';
   if(u.origin===origin)return 'hosting';
  }catch{}
  return null;

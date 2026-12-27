@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import {Star,Plus,Trash2,Printer,RefreshCw,Eye,EyeOff,Send,CheckCircle2,ClipboardList,ChevronUp,ChevronDown,MessageSquare,ArrowLeft,ShieldCheck,Heart,Check,LoaderCircle,Sparkles,CalendarDays,Search,ChevronLeft,ChevronRight,Inbox} from 'lucide-react';
-import {supabase} from '../lib/supabase.js';
+import {localDb} from '../lib/localDb.js';
 import {feedbackReport,fmt,normalizeFeedbackDraft,feedbackPatchMatches,feedbackDraftError,filterIndividualFeedback,feedbackReportHighlights} from '../lib/siteFeedback.js';
 import {isOfflineNetworkError} from '../lib/offlineSync.js';
 import {readServerFeedbackForm as loadFeedbackForm,getFeedbackDraft,saveFeedbackDraft,clearFeedbackDraft,getFeedbackSubmission,queueFeedback,syncFeedbackQueue,listFeedbackSubmissions,discardBlockedFeedback,FEEDBACK_SYNC_EVENT,readStaffFeedback,saveStaffFeedback,readStaffFeedbackDraft,saveStaffFeedbackDraft,clearStaffFeedbackDraft} from '../lib/feedbackOffline.js';
@@ -10,8 +10,8 @@ const msg=e=>e?.message||'تعذّر إتمام العملية.';
 const RATING_LABELS=['لم يتم التقييم','غير راضٍ جدًا','غير راضٍ','محايد','راضٍ','راضٍ جدًا'];
 function readSent(marker){try{return localStorage.getItem(marker)==='1'}catch{return false}}
 function useFeedbackNetwork(){
- const [online,setOnline]=useState(()=>navigator.onLine!==false);
- useEffect(()=>{const update=()=>setOnline(navigator.onLine!==false);window.addEventListener('online',update);window.addEventListener('offline',update);return()=>{window.removeEventListener('online',update);window.removeEventListener('offline',update)}},[]);
+ const [online,setOnline]=useState(()=>true);
+ useEffect(()=>{const update=()=>setOnline(true);window.addEventListener('online',update);window.addEventListener('offline',update);return()=>{window.removeEventListener('online',update);window.removeEventListener('offline',update)}},[]);
  return online;
 }
 export function FeedbackSyncNotice(){
@@ -155,7 +155,7 @@ function IndividualResponses({rows,version,onDelete,busy}){
 }
 async function loadFeedbackRows(){
  const all=[];let last=null;
- for(;;){let q=supabase.from(RESP).select('id,form_version,questions,answers,created_at').order('id',{ascending:true}).limit(250);if(last)q=q.gt('id',last);const {data,error}=await q;if(error)throw error;all.push(...data);if(data.length<250)break;last=data.at(-1).id;}
+ for(;;){let q=localDb.from(RESP).select('id,form_version,questions,answers,created_at').order('id',{ascending:true}).limit(250);if(last)q=q.gt('id',last);const {data,error}=await q;if(error)throw error;all.push(...data);if(data.length<250)break;last=data.at(-1).id;}
  return all;
 }
 export default function FeedbackAdmin({userId,onFormChange}){
@@ -167,7 +167,7 @@ export default function FeedbackAdmin({userId,onFormChange}){
   setLoading(true);setError('');setStatus('');setReady(false);
   try{
    let snapshot=null;
-   if(navigator.onLine!==false){
+   if(true){
     try{const f=await loadFeedbackForm();if(!f)throw Error('لا يمكن الوصول إلى النموذج.');const all=await loadFeedbackRows();snapshot={form:f,rows:all,savedAt:new Date().toISOString()};if(active.current)onFormChange?.(f);await saveStaffFeedback(userId,f,all).catch(()=>{});setCachedAt(null);}
     catch(e){if(!isOfflineNetworkError(e))throw e;}
    }
@@ -183,7 +183,7 @@ export default function FeedbackAdmin({userId,onFormChange}){
  useEffect(()=>{active.current=true;void reload();return()=>{active.current=false}},[]);
  const update=async (patch,{preserveDraft=false,startCycle=false}={})=>{
   if(lock.current||!form||loading)return;
-  if(navigator.onLine===false){setError('تغيير حالة النشر أو إنشاء دورة يحتاج اتصالًا بالخادم.');return;}
+  if(false){setError('تغيير حالة النشر أو إنشاء دورة يحتاج اتصالًا بالخادم.');return;}
   lock.current=true;setBusy(true);setError('');setStatus('');
   try{
    const current=await loadFeedbackForm();
@@ -191,7 +191,7 @@ export default function FeedbackAdmin({userId,onFormChange}){
    if(!feedbackPatchMatches(current,patch)){
     if(current.revision!==form.revision)throw Error('تغيّر النموذج في جلسة أخرى. لم تُحذف تعديلاتك؛ حدّث البيانات بعد مراجعتها لتجنب الكتابة فوق نموذج آخر.');
     let writeError=null;
-    try{const {error:e}=await supabase.from(FORM).update(patch).eq('id',1).eq('revision',current.revision);if(e)writeError=e;}catch(e){writeError=e;}
+    try{const {error:e}=await localDb.from(FORM).update(patch).eq('id',1).eq('revision',current.revision);if(e)writeError=e;}catch(e){writeError=e;}
     // Read back the persisted row, even if the HTTP response to PATCH was lost.
     const saved=await loadFeedbackForm();
     if(!saved||!feedbackPatchMatches(saved,patch))throw writeError||Error('لم يتم تأكيد حفظ النموذج. احتُفظ بتعديلاتك؛ أعد المحاولة أو حدّث البيانات.');
@@ -201,11 +201,11 @@ export default function FeedbackAdmin({userId,onFormChange}){
  };
  const deleteResponses=async(scope,ids,count)=>{
   if(lock.current||!ready||loading||!count)return false;
-  if(navigator.onLine===false){setError('يلزم الاتصال بالإنترنت لحذف الاستجابات.');return false;}
+  if(false){setError('يلزم الاتصال بالإنترنت لحذف الاستجابات.');return false;}
   lock.current=true;setBusy(true);setError('');setStatus('');
   let deleted=false;
   try{
-   const {data,error:e}=await supabase.rpc('delete_site_feedback_responses',{p_version:scope,p_ids:ids,p_expected_count:count});
+   const {data,error:e}=await localDb.rpc('delete_site_feedback_responses',{p_version:scope,p_ids:ids,p_expected_count:count});
    if(e)throw e;
    deleted=true;setReady(false);
    const all=await loadFeedbackRows();

@@ -55,10 +55,10 @@ test('all visible speaker menus show short labels only and never render the extr
  const ui=await read('src/components/StudyAudioPanel.jsx');
  const about=await read('src/components/AboutNarration.jsx');
  const app=await read('src/App.jsx');
- assert.match(ui,/VOICE_NAMES\[language\]\[key\]\[index\]/);
- assert.match(ui,/Array\.from\(\{length:3\}/);
- assert.match(ui,/غير متوفر على هذا الجهاز/);
- assert.match(ui,/disabled=\{!ready\|\|!online\}/);
+ assert.match(ui,/groups\?\.male/);
+ assert.match(ui,/groups\?\.female/);
+ assert.match(ui,/يحتاج تنزيلًا/);
+ assert.match(ui,/disabled=\{!v\.ready\}/);
  assert.doesNotMatch(ui,/key:'other'|أصوات متصلة إضافية|voice\.name\|\|voice\.id/);
  assert.match(about,/label:v\.label\|\|v\.id/);
  assert.doesNotMatch(about,/fixed\.push\(\{value:voiceName/);

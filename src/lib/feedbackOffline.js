@@ -1,4 +1,4 @@
-import {supabase} from './supabase.js';
+import {localDb} from './localDb.js';
 import {isOfflineNetworkError} from './offlineSync.js';
 import {publicFeedbackSnapshot,feedbackPayload,feedbackDeliveryState} from './siteFeedback.js';
 import {readOfflineSnapshot,saveOfflineSnapshot,removeOfflineSnapshot,listOfflineSnapshots,createOfflineSnapshotOnce,finalizeOfflineSubmission} from './offlineStore.js';
@@ -6,8 +6,8 @@ export const FEEDBACK_SYNC_EVENT='hsa-feedback-sync-changed';
 const FORM='site_feedback_form',RESP='site_feedback_responses',PUBLIC='feedback:public-form',PREFIX='feedback:submission:';
 const key=v=>PREFIX+v;
 const emit=()=>{if(typeof window!=='undefined')window.dispatchEvent(new Event(FEEDBACK_SYNC_EVENT));};
-const offline=()=>typeof navigator!=='undefined'&&navigator.onLine===false;
-export async function readServerFeedbackForm(){const {data,error}=await supabase.from(FORM).select('*').eq('id',1).maybeSingle();if(error)throw error;return data;}
+const offline=()=>typeof navigator!=='undefined'&&false;
+export async function readServerFeedbackForm(){const {data,error}=await localDb.from(FORM).select('*').eq('id',1).maybeSingle();if(error)throw error;return data;}
 export async function rememberPublicFeedbackForm(form){const value=publicFeedbackSnapshot(form);await saveOfflineSnapshot(PUBLIC,value).catch(()=>{});return value;}
 export async function loadPublicFeedbackForm(){
  if(!offline()){
@@ -28,7 +28,7 @@ export async function queueFeedback(form,answers){
 }
 let syncJob;
 export function syncFeedbackQueue(){
- if(offline()||!supabase)return Promise.resolve();
+ if(offline()||!localDb)return Promise.resolve();
  if(syncJob)return syncJob;
  syncJob=(async()=>{
   const entries=(await listFeedbackSubmissions()).filter(e=>e.status==='pending');
@@ -40,7 +40,7 @@ export function syncFeedbackQueue(){
    // Never submit a cached response against a different or hidden survey.
    let status=feedbackDeliveryState(entry,current,null),error=null;
    if(status!=='blocked'){
-    try{const {error:e}=await supabase.from(RESP).insert(entry.payload);error=e;}
+    try{const {error:e}=await localDb.from(RESP).insert(entry.payload);error=e;}
     catch(e){error=e;}
     status=feedbackDeliveryState(entry,current,error,isOfflineNetworkError(error));
    }

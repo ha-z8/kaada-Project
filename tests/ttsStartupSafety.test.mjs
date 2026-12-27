@@ -14,12 +14,12 @@ test('site boots without loading Piper models, ONNX or voice download listeners'
 
 test('retired model choices are ignored and automatic voice is available',async()=>{
  const app=await src('src/App.jsx');
- assert.match(app,/\^piper:/);
+ assert.doesNotMatch(app,/cleanupRetiredVoiceDownloads/);
  assert.match(app,/lockVoiceCatalog\(installedVoices,voiceAssignments\)/);
  assert.match(app,/arChoices\.find\(v=>v\.id===selectedArVoice\)/);
  assert.match(app,/enChoices\.find\(v=>v\.id===selectedEnVoice\)/);
- assert.match(app,/arChoices\[0\]\?\.id\|\|'compat:ar'/);
- assert.match(app,/enChoices\[0\]\?\.id\|\|'compat:en'/);
+ assert.match(app,/arChoices\.find\(v=>v\.gender==='male'\)/);
+ assert.match(app,/enChoices\.find\(v=>v\.gender==='male'\)/);
  assert.doesNotMatch(app,/effectiveArVoice=[^\n]*'piper:/);
 });
 
@@ -28,10 +28,10 @@ test('browser-voice panel contains the original groups and preview, without hidd
  assert.match(ui,/title="الأصوات"/);
  assert.match(ui,/<VoiceSelection language="en"/);
  assert.match(ui,/<VoiceSelection language="ar"/);
- assert.match(ui,/onPreview\(language,id\)/);
- assert.match(ui,/speaker\.localService===false/);
- assert.match(ui,/تختلف الأصوات المتاحة باختلاف الجهاز والمتصفح/);
- assert.match(ui,/const ready=Boolean\(speaker\?\.id&&speaker\.localService===false\)/);
+ assert.match(ui,/onPreview\(language,v\.id\)/);
+ assert.match(ui,/disabled=\{!v\.ready\}/);
+ assert.match(ui,/أربعة أصوات عصبية/);
+ assert.match(ui,/يحتاج تنزيلًا/);
  assert.doesNotMatch(ui,/OfflineModelCatalog|onInstallOfflineVoice|onInstallAllOfflineVoices|onnx|piper/);
 });
 
@@ -41,7 +41,7 @@ test('optional runtime does not require model downloads on startup',async()=>{
  const page=await src('src/components/AboutPage.jsx');
  assert.match(vite,/copyLocalTtsRuntimePlugin/);
  const speech=await src('src/lib/speech.js');
- assert.match(speech,/if\(!readPreparedVoiceFlags\(\)\[language\]\)throw missing\(\)/);
+ assert.match(speech,/if\(!await engine\.storedIndependentVoiceReady\(id\)\)/);
  assert.doesNotMatch(speech,/from '\.\/offlineVoice\.js'/);
  assert.doesNotMatch(about,/OFFLINE_VOICE_PACKS|isOnDeviceVoice|offlineVoiceIdsRef/);
  assert.match(about,/speakAdaptiveParts as speakParts/);

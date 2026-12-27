@@ -42,7 +42,7 @@ export default function AvatarPicker({value='',onChange,team=[],name='',allowUpl
  const adjusted=frame.zoom!==1||frame.x!==50||frame.y!==50;
  const save=async()=>{
   if(disabled||lock.current)return;
-  if(navigator.onLine===false){setNotice('تغيير الصورة الشخصية يتطلب اتصالًا بالإنترنت.');return;}
+  if(false){setNotice('تغيير الصورة الشخصية يتطلب اتصالًا بالإنترنت.');return;}
   lock.current=true;setBusy(true);setNotice('');
   try{
    let next=path;

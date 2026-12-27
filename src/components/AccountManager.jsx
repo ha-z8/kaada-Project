@@ -16,7 +16,7 @@ export default function AccountManager({currentUserId,onNotify,isSiteOwner=false
   const loaded=Boolean(currentUserId)&&loadedUserId===currentUserId;
   const [offlineCopy,setOfflineCopy]=useState(false);
   const [cacheSaved,setCacheSaved]=useState(true);
-  const [networkOffline,setNetworkOffline]=useState(()=>typeof navigator!=='undefined'&&navigator.onLine===false);
+  const [networkOffline,setNetworkOffline]=useState(()=>typeof navigator!=='undefined'&&false);
   const [loading,setLoading]=useState(true);
   const [loadFailed,setLoadFailed]=useState(false);
   const [busy,setBusy]=useState(false);
@@ -46,17 +46,7 @@ export default function AccountManager({currentUserId,onNotify,isSiteOwner=false
       setError(e?.message||'تعذر تحميل الحسابات.');
     }finally{setLoading(false)}
   },[currentUserId]);
-  useEffect(()=>{
-    void load();
-    const offline=()=>{setNetworkOffline(true);setOfflineCopy(true)};
-    const online=()=>{setNetworkOffline(false);void load()};
-    window.addEventListener('offline',offline);
-    window.addEventListener('online',online);
-    return()=>{
-      window.removeEventListener('offline',offline);
-      window.removeEventListener('online',online);
-    };
-  },[load]);
+  useEffect(()=>{void load()},[load]);
   const visible=useMemo(()=>accounts.filter(a=>(a.username+' '+a.display_name).toLowerCase().includes(search.toLowerCase())),[accounts,search]);
   const openAdd=()=>{if(readOnly)return setError(offlineMessage);setForm(fresh());setEditing({mode:'create'});setError('')};
   const openEdit=a=>{if(!canManageAccount(a))return setError('هذا حساب مطور المنصة، ولا يمكن تعديله من حساب مشرف آخر.');setForm({username:a.username,display_name:a.display_name||'',role:a.role==='admin'?'admin':'teacher',password:'',avatar_path:a.avatar_path||''});setEditing({mode:'edit',user_id:a.user_id});setError('')};

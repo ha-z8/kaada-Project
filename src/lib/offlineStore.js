@@ -193,10 +193,11 @@ export function overlayOfflineEdits(library,items){
 
 export async function readOfflineDocument(scope,path){
  const row=await get('media','study-document:'+scope+':'+path);
- return row?.document instanceof Blob?row.document:null;
+ return row?.document instanceof Blob?row.document:row?.documentBytes instanceof ArrayBuffer?new Blob([row.documentBytes],{type:row.documentType||'application/pdf'}):null;
 }
 export async function saveOfflineDocument(scope,path,document){
  if(!(document instanceof Blob)||!document.size||document.size>30*1024*1024)throw Error('ملف غير صالح أو أكبر من 30 ميجابايت.');
- await put('media',{key:'study-document:'+scope+':'+path,document,savedAt:Date.now()});
+ // Some WebKit versions reject structured-cloning Blob values in IndexedDB.
+ await put('media',{key:'study-document:'+scope+':'+path,documentBytes:await document.arrayBuffer(),documentType:document.type,savedAt:Date.now()});
  return document;
 }

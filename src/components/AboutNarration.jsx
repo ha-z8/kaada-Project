@@ -45,7 +45,7 @@ export default function AboutNarration({
  volumeRef.current=volume;
  const voiceChoices=useMemo(()=>[...(voiceGroups?.female||[]),...(voiceGroups?.male||[]),...(voiceGroups?.other||[])]
   .filter(v=>v?.id&&(v.localService===false||v.compatibility))
-  .map(v=>({value:v.id,localService:false,label:v.label||v.id,compatibility:v.compatibility?'اختيار تلقائي':voiceCompatibility(v)})),[voiceGroups]);
+  .map(v=>({value:v.id,localService:false,label:v.label||v.id,compatibility:v.independent?(v.ready?'صوت محلي جاهز':'يحتاج تنزيلًا'):voiceCompatibility(v)})),[voiceGroups]);
  const setCollapsedSaved=value=>{
   setCollapsed(value);
   try{localStorage.setItem(COLLAPSED_STORAGE_KEY,String(value))}catch{}
@@ -94,7 +94,7 @@ export default function AboutNarration({
     setPhase('complete');setNotice('اكتمل الشرح الصوتي للصفحة.')},
    message=>{clearTimer();stopRef.current=null;
     setPhase('blocked');setNotice(message+' اضغط تشغيل للمحاولة مجددًا.')},
-   {ar:voiceNameRef.current||'compat:ar'},
+   {ar:voiceNameRef.current||'piper:ar_JO-kareem-medium'},
    ({index})=>{
     clearTimer();
     setChunkIndex(start+index);
@@ -105,7 +105,7 @@ export default function AboutNarration({
   pendingTimer.current=setTimeout(()=>{
    pendingTimer.current=null;
    if(statusRef.current!=='starting')return;
-   if(!window.speechSynthesis?.speaking&&!voiceNameRef.current?.startsWith('compat:')){
+   if(!voiceNameRef.current?.startsWith('piper:')){
     cancel();
     setPhase('blocked');
     setNotice('اضغط تشغيل لبدء الشرح.');
@@ -264,7 +264,7 @@ export default function AboutNarration({
       {voiceChoices.map(voice=><option key={voice.value}
        value={voice.value}>{voice.label}</option>)}
      </select>
-     <small dir="auto">{voiceChoices.find(choice=>choice.value===voiceName)?.compatibility||'اختيار تلقائي'}</small><VoiceCompatibilitySetup languages={['ar']} onPrepared={(_,id)=>{voiceNameRef.current=id;onVoiceChange(id);cancel();setPhase('stopped');setNotice('اضغط تشغيل لتجربة الصوت المستقل.')}}/>
+     <small dir="auto">{voiceChoices.find(choice=>choice.value===voiceName)?.compatibility||'صوت عصبي محلي'}</small><VoiceCompatibilitySetup languages={['ar']} onPrepared={(_,id)=>{voiceNameRef.current=id;onVoiceChange(id);cancel();setPhase('stopped');setNotice('اضغط تشغيل لتجربة الصوت المستقل.')}}/>
     </label>
     <label className="about-narration-speed">السرعة
      <select aria-label="سرعة الشرح" value={rate} onChange={e=>{
@@ -282,7 +282,7 @@ export default function AboutNarration({
    </div>
   </div>
   <p className="about-narration-notice" role="note"><AlertCircle size={14}/>
-    تختلف الأصوات المتاحة باختلاف الجهاز والمتصفح.
+    الأصوات ثابتة وتحتاج تنزيلًا مرة واحدة على هذا الجهاز.
    </p>
    {notice&&<p className="about-narration-notice" role="status">
    <AlertCircle size={14}/>{notice}

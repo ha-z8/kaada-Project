@@ -1,3 +1,4 @@
+import {OFFLINE_VOICE_PACKS,findOfflineVoice} from './voiceManifest.js';
 import {onlineSpeechVoices,voiceQualityScore,compactVoiceGroups,groupedSystemVoices} from './systemVoices.js';
 import {languageRuns,cleanVoiceText,voiceTextWithOffsets} from './voiceText.js';
 /** Script-aware reading helpers. No automatic translation is implied. */
@@ -258,7 +259,8 @@ export function speakParts(parts, speed = 1, onStart, onDone, onError, preferred
 }
 
 export const COMPATIBILITY_VOICES=Object.freeze({ar:{id:'compat:ar',label:'صوت عربي تلقائي',lang:'ar-SA',compatibility:true},en:{id:'compat:en',label:'Automatic English',lang:'en-GB',compatibility:true}});
-export const INDEPENDENT_VOICE_IDS=Object.freeze({ar:'piper:ar_JO-kareem-medium',en:'piper:en_GB-alan-medium'});
+export const INDEPENDENT_VOICE_IDS=Object.freeze({ar:'piper:ar_JO-kareem-medium',en:'piper:en_US-joe-medium'});
+export function fixedVoiceId(language,id){const pack=findOfflineVoice(id);return pack?.lang===language?id:INDEPENDENT_VOICE_IDS[language];}
 export function compatibleNativeVoices(voices,language,preferred=''){
  const seen=new Set(),list=(Array.isArray(voices)?voices:[]).filter(v=>{
   if(!v?.name||!String(v.lang||'').toLowerCase().startsWith(language)||failedOnlineSpeakers.has(realVoiceId(v)))return false;
@@ -269,26 +271,23 @@ export function compatibleNativeVoices(voices,language,preferred=''){
  return list.sort((a,b)=>rank(b)-rank(a));
 }
 export const PREPARED_VOICE_EVENT='hsa:prepared-voice-change';
-const PREPARED_KEY='hsa-independent-voice-ready-v2';
-export function readPreparedVoiceFlags(){try{const saved=JSON.parse(globalThis.localStorage?.getItem(PREPARED_KEY)||'{}');return {ar:saved.arModel===INDEPENDENT_VOICE_IDS.ar&&saved.ar===true,en:saved.en===true}}catch{return {ar:false,en:false}}}
-function setPrepared(language,ready){try{localStorage.setItem(PREPARED_KEY,JSON.stringify({...readPreparedVoiceFlags(),arModel:INDEPENDENT_VOICE_IDS.ar,[language]:ready}));}catch{}try{window.dispatchEvent(new Event(PREPARED_VOICE_EVENT))}catch{}}
-export function compatibleVoiceGroups(groups,language,prepared={}){
- const curated=compactVoiceGroups(groups);
- if(!curated.female.length&&!curated.male.length&&!curated.other.length){const unknown=groupedSystemVoices(getAvailableVoices(),language).other;curated.other=compactVoiceGroups({other:unknown}).other;}
- const independent=prepared[language]&&!blockedIndependent.has(language)?[{...COMPATIBILITY_VOICES[language],id:'compat:'+language+':independent',label:language==='ar'?'كريم — محلي':'Noah — محلي',independent:true}]:[];
- const hasRemote=curated.female.length||curated.male.length||curated.other.length;
- return {...curated,other:[...curated.other,...(!hasRemote?[COMPATIBILITY_VOICES[language]]:[]),...independent]};
+const PREPARED_KEY='hsa-four-neural-voices-v1';
+export function readPreparedVoiceFlags(){try{return JSON.parse(globalThis.localStorage?.getItem(PREPARED_KEY)||'{}')||{}}catch{return {}}}
+function setPrepared(id,ready){try{localStorage.setItem(PREPARED_KEY,JSON.stringify({...readPreparedVoiceFlags(),[id]:ready}));}catch{}try{window.dispatchEvent(new Event(PREPARED_VOICE_EVENT))}catch{}}
+export function compatibleVoiceGroups(_groups,language,prepared={}){
+ const voices=OFFLINE_VOICE_PACKS.filter(v=>v.lang===language).map(v=>({...v,lang:language==='ar'?'ar-SA':'en-US',independent:true,compatibility:true,localService:true,ready:Boolean(prepared[v.id])}));
+ return {female:voices.filter(v=>v.gender==='female'),male:voices.filter(v=>v.gender==='male'),other:[]};
 }
-export async function prepareIndependentVoice(language){
- const id=INDEPENDENT_VOICE_IDS[language];if(!id)throw Error('لغة الصوت غير مدعومة.');
- const engine=await import('./offlineVoice.js');
- if(!engine.canUseOfflineModels())throw Error('هذا الجهاز لا يتيح تجهيز الصوت المستقل. حدّث المتصفح أو استخدم صوت النظام.');
- setPrepared(language,false);
- // Do not mark an installed model ready merely because its weights exist.
- try{await engine.installOfflineVoice(id);if(!await engine.storedIndependentVoiceReady(id))throw Error('لم يكتمل تجهيز الصوت على هذا الجهاز.');const sample=await engine.synthesizeOfflineVoice(language==='ar'?'تساعد بحوث العمليات على اتخاذ القرارات.':'The objective function identifies the optimal solution.',id);if(!(sample instanceof Blob)||sample.size<5000)throw Error('الصوت الناتج غير مكتمل.');}
- catch(error){setPrepared(language,false);throw error;}finally{engine.releaseIndependentInference();}
- blockedIndependent.delete(language);setPrepared(language,true);
- return 'compat:'+language+':independent';
+export async function refreshPreparedVoices(){
+ const engine=await import('./offlineVoice.js');const installed=await engine.storedOfflineVoiceIds();
+ for(const pack of OFFLINE_VOICE_PACKS)if(readPreparedVoiceFlags()[pack.id]&&!installed.includes(pack.id))setPrepared(pack.id,false);
+ return readPreparedVoiceFlags();
+}
+export async function prepareIndependentVoice(id){
+ const pack=findOfflineVoice(id)||findOfflineVoice(INDEPENDENT_VOICE_IDS[id]);if(!pack)throw Error('الصوت غير مدعوم.');
+ const engine=await import('./offlineVoice.js');if(!engine.canUseOfflineModels())throw Error('هذا الجهاز لا يتيح تجهيز الصوت العصبي المحلي.');
+ setPrepared(pack.id,false);
+ try{await engine.installOfflineVoice(pack.id);if(!await engine.storedIndependentVoiceReady(pack.id))throw Error('لم يكتمل تجهيز الصوت.');const sample=await engine.synthesizeOfflineVoice(pack.lang==='ar'?'تساعد بحوث العمليات على اتخاذ القرارات.':'The objective function identifies the optimal solution.',pack.id);if(!(sample instanceof Blob)||sample.size<5000)throw Error('الصوت الناتج غير مكتمل.');setPrepared(pack.id,true);return pack.id;}finally{engine.releaseIndependentInference();}
 }
 let sharedAudioContext=null;
 /** Unlock during a real play gesture before asynchronous document loading. */
@@ -309,14 +308,17 @@ function fallbackNotice(language,method){
  * another actual voice of the same language, then an explicitly prepared
  * independent neural model. Never use an English voice for Arabic text.
  * Heavy models are loaded only when the user asks to prepare them. */
+export function offlineSpeechChunks(parts){
+ const queue=(parts||[]).flatMap(({lang,text},partIndex)=>languageRuns(text,lang).flatMap(run=>{let pos=0;return chunkText(run.text,95).map(chunk=>{const at=run.text.indexOf(chunk,pos);pos=Math.max(pos,at+chunk.length);return {lang:run.lang,text:chunk,partIndex,offset:run.offset+Math.max(0,at),originalLang:lang,originalText:text}})}));
+ return queue;
+}
 export function speakAdaptiveParts(parts,speed=1,onStart,onDone,onError,preferred={},onChunk,volume=1,onBoundary,options={}){
  stopSpeech();
- const queue=(parts||[]).flatMap(({lang,text},partIndex)=>languageRuns(text,lang).flatMap(run=>{let pos=0;return chunkText(run.text,95).map(chunk=>{const at=run.text.indexOf(chunk,pos);pos=Math.max(pos,at+chunk.length);return {lang:run.lang,text:chunk,partIndex,offset:run.offset+Math.max(0,at),originalLang:lang,originalText:text}})}));
+ const queue=offlineSpeechChunks(parts);
  if(!queue.length){onError?.('لا يوجد نص جاهز للاستماع.');return ()=>{};}
  if(typeof window==='undefined'){onError?.('الاستماع غير متاح في هذا الجهاز.');return ()=>{};}
  let cancelled=false,paused=false,started=false,release=null,waitResume=null,child=null,engine=null,context=sharedAudioContext,source=null,audioElement=null;
- const announced=new Set(),rejected=new Set();
- const announce=(lang,method)=>{const key=lang+':'+method;if(!announced.has(key)){announced.add(key);fallbackNotice(lang,method)}};
+
  // Open Web Audio synchronously during the actual play gesture when it may
  // be needed. No model download or inference occurs here.
  if(globalThis.navigator?.userActivation?.isActive!==false)context=unlockSpeechAudio()||context;
@@ -327,23 +329,13 @@ export function speakAdaptiveParts(parts,speed=1,onStart,onDone,onError,preferre
  let lastPart=-1;
  const begin=(item,index)=>{if(cancelled)return;if(lastPart!==item.partIndex){lastPart=item.partIndex;onChunk?.({lang:item.originalLang,text:item.originalText,index:item.partIndex,total:parts.length});}if(!started){started=true;onStart?.();}};
  const wait=async()=>{if(paused&&!cancelled)await new Promise(resolve=>{waitResume=resolve});waitResume=null;};
- const playNative=(item,index,voice)=>new Promise(resolve=>{
-  let began=false,settled=false;
-  const finish=ok=>{if(settled)return;settled=true;release=null;resolve({ok,began});};
-  release=()=>finish(false);
-  child=speakParts([item],speed,()=>{began=true;begin(item,index)},()=>finish(true),()=>finish(false),{[item.lang.slice(0,2)]:voice.name},undefined,volume,event=>{if(!cancelled)onBoundary?.({...event,index:item.partIndex,charIndex:event.charIndex+item.offset})},{allowLocal:voice.localService!==false,skipCancel:true,exactVoice:voice});
- });
  const playIndependent=async(item,index,language)=>{
-  const missing=()=>Error(language==='ar'?'لا يوجد صوت عربي متاح. من إعدادات الاستماع جهّز صوت كريم المحلي مرة واحدة.':'لا يوجد صوت إنجليزي متاح. من إعدادات الاستماع جهّز صوت Noah المحلي مرة واحدة.');
-  if(!readPreparedVoiceFlags()[language])throw missing();
-  if(blockedIndependent.has(language))throw Error('استُبعد هذا الصوت لعدم وضوح نطقه. حدّث قائمة الأصوات لإعادة تجربته.');
+  const id=fixedVoiceId(language,preferred[language]);
+  const pack=findOfflineVoice(id);const missing=()=>Error('جهّز صوت '+pack.label+' من إعدادات الأصوات مرة واحدة قبل الاستماع.');
   engine=await import('./offlineVoice.js');
-  const id=INDEPENDENT_VOICE_IDS[language];
-  const ready=await engine.storedIndependentVoiceReady(id);
-  if(!ready){setPrepared(language,false);throw missing();}
+  if(!await engine.storedIndependentVoiceReady(id)){setPrepared(id,false);throw missing();}
   if(cancelled)return;
-  announce(language,'independent');
-  const blob=await engine.synthesizeOfflineVoice(cleanVoiceText(item.text),id);
+  const blob=await engine.synthesizeOfflineVoice(cleanVoiceText(item.text),id,{offlineOnly:true,cacheScope:options.cacheScope});
   if(cancelled)return;await wait();if(cancelled)return;
   if(!context||context.state==='closed')context=unlockSpeechAudio();
   if(context){
@@ -364,21 +356,9 @@ export function speakAdaptiveParts(parts,speed=1,onStart,onDone,onError,preferre
  const run=async()=>{
   for(let index=0;index<queue.length;index++){
    if(paused)await wait();if(cancelled)return;
-   const item=queue[index],language=item.lang.slice(0,2),preferredId=preferred[language]||'';
+   const item=queue[index],language=item.lang.slice(0,2);
    if(!INDEPENDENT_VOICE_IDS[language])throw Error('لغة القراءة غير مدعومة.');
-   const native=typeof SpeechSynthesisUtterance!=='undefined'?compatibleNativeVoices(window.speechSynthesis?.getVoices?.(),language,preferredId).filter(v=>(!offlineNow()||v.localService===true)&&!rejected.has(realVoiceId(v))):[];
-   let played=false;
-   if(!preferredId.startsWith('piper:')&&!preferredId.endsWith(':independent')){
-    for(const voice of native.slice(0,4)){
-     if(cancelled)return;
-     if(options.strictPreview&&preferredId&&!preferredId.startsWith('compat:')&&voice.name!==preferredId)continue;
-     const result=await playNative(item,index,voice);if(cancelled)return;
-     if(result.ok){played=true;if(voice.localService===true||preferredId&&!preferredId.startsWith('compat:')&&preferredId!==voice.name)announce(language,'native');break;}
-     rejected.add(realVoiceId(voice));child?.();child=null;
-     if(result.began)throw Error('توقف الصوت أثناء القراءة. اضغط تشغيل للمحاولة مجددًا.');
-    }
-   }
-   if(!played){if(options.strictPreview&&preferredId&&!preferredId.startsWith('compat:')&&!preferredId.startsWith('piper:'))throw Error('تعذّر تشغيل الصوت المختار. جرّب الصوت التلقائي.');try{await playIndependent(item,index,language);}catch(error){if(cancelled)return;if(options.strictPreview||preferredId.endsWith(':independent'))throw error;const remaining=native.filter(v=>!rejected.has(realVoiceId(v)));const candidate=remaining.find(v=>v.localService===true)||remaining[0];if(!candidate)throw error;const result=await playNative(item,index,candidate);if(!result.ok)throw error;announce(language,'native');}}
+   await playIndependent(item,index,language);
   }
   if(!cancelled){done();onDone?.();}
  };

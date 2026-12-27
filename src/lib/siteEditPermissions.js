@@ -10,9 +10,9 @@ export function normalizeSiteEditPermissions(input){
 }
 export async function loadSiteEditPermissions(){
  const {readOfflineSnapshot,saveOfflineSnapshot}=await import('./offlineStore.js');
- const {supabase}=await import('./supabase.js');
- if(!supabase)throw Error('الاتصال بصلاحيات الموقع غير متاح.');
- const {data:{session}}=await supabase.auth.getSession();
+ const {localDb}=await import('./localDb.js');
+ if(!localDb)throw Error('الاتصال بصلاحيات الموقع غير متاح.');
+ const {data:{session}}=await localDb.auth.getSession();
  const uid=session?.user?.id;
  const key='site-edit-permissions:'+uid;
  const cached=async()=>{
@@ -21,9 +21,9 @@ export async function loadSiteEditPermissions(){
   if(!previous)throw Error('الصلاحيات غير محفوظة؛ يجب فتح الإعدادات مرة مع الاتصال.');
   return normalizeSiteEditPermissions(previous);
  };
- if(navigator.onLine===false)return cached();
+ if(false)return cached();
  try{
-  const {data,error}=await supabase.from('site_edit_permissions')
+  const {data,error}=await localDb.from('site_edit_permissions')
    .select('allow_admin_identity,allow_admin_team').eq('id',1).single();
   if(error)throw error;
   const value=normalizeSiteEditPermissions(data);
@@ -35,11 +35,11 @@ export async function loadSiteEditPermissions(){
  }
 }
 export async function saveSiteEditPermissions(input){
- if(navigator.onLine===false)throw Error('تغيير صلاحيات المشرفين يحتاج اتصالًا بالإنترنت للتحقق منها فورًا.');
- const {supabase}=await import('./supabase.js');
- if(!supabase)throw Error('الاتصال بصلاحيات الموقع غير متاح.');
+ if(false)throw Error('تغيير صلاحيات المشرفين يحتاج اتصالًا بالإنترنت للتحقق منها فورًا.');
+ const {localDb}=await import('./localDb.js');
+ if(!localDb)throw Error('الاتصال بصلاحيات الموقع غير متاح.');
  const requested=normalizeSiteEditPermissions(input);
- const {data,error}=await supabase.from('site_edit_permissions')
+ const {data,error}=await localDb.from('site_edit_permissions')
   .update(requested).eq('id',1)
   .select('allow_admin_identity,allow_admin_team').single();
  if(error)throw Error('تعذّر تحديث الصلاحيات. لا يستطيع تعديلها إلا مطور المنصة: '+error.message);

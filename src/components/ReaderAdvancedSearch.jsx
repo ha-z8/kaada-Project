@@ -41,7 +41,7 @@ export default function ReaderAdvancedSearch({library,activeLessonId,onOpenResul
   <div className="reader-search-heading">
    <div className="reader-search-heading-title"><span className="reader-search-heading-icon"><Search size={20}/></span>
     <div><h2>البحث المتقدم في الدروس</h2>
-     <p>ابحث في موضوع أو عنوان درس، أو في أي فقرة وترجمتها وشرحها، ثم انتقل للموضع مباشرة.</p>
+     <p>ابحث في موضوع أو عنوان درس، أو في أي فقرة وترجمتها، ثم انتقل للموضع مباشرة.</p>
     </div>
    </div>
    <button type="button" className={'reader-search-filter-trigger'+(showFilters?' selected':'')}
@@ -53,7 +53,7 @@ export default function ReaderAdvancedSearch({library,activeLessonId,onOpenResul
   <div className="reader-search-input-wrap">
    <Search size={20} aria-hidden="true"/>
    <input type="search" autoFocus={autoFocus} value={query} onChange={event=>setQuery(event.target.value)}
-    placeholder="ابحث عن كلمة، مصطلح، موضوع، شرح، أو فقرة..."
+    placeholder="ابحث عن كلمة، مصطلح، موضوع، أو فقرة..."
     aria-label="ابحث في محتوى الدروس" autoComplete="off"
     onKeyDown={event=>{
      if(event.key==='Escape')setQuery('');
