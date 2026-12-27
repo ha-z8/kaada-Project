@@ -140,7 +140,7 @@ async function verify({name,engine,viewport,isMobile=false,hasTouch=false}){
      t.study_document_publications.push({lesson_id:lesson,source_path:path,published_at:'2026-01-01'});
      if(survey)t.site_feedback_form=[survey];
      state.put(s,'main');
-     tx.objectStore('assets').put({key:'study-source/'+path,bucket:'study-source',path,blob:new Blob([pdf],{type:'application/pdf'})});
+     tx.objectStore('assets').put({key:'study-source/'+path,bucket:'study-source',path,bytes:new TextEncoder().encode(pdf).buffer,type:'application/pdf'});
     };
     tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error);
    });
