@@ -9,13 +9,13 @@ const read=path=>readFile(new URL('../'+path,import.meta.url),'utf8');
 test('about narrator covers every visible section in actual page order including team',()=>{
  const site=normalizeSiteSettings(DEFAULT_SITE_SETTINGS);
  const narration=buildAboutNarration(site);
- assert.deepEqual(narration.map(x=>x.id),['intro',...site.sectionOrder,'closing']);
+ assert.deepEqual(narration.map(x=>x.id),['intro',...site.sectionOrder.filter(id=>!site.hiddenSections.includes(id)),'closing']);
  assert.ok(narration.every(x=>x.text.trim().length>20));
  assert.match(narration[0].text,/بداية|أهلًا بك|خطوة بخطوة/);
  assert.ok(narration.some(x=>x.id==='team'&&x.text.includes('هزاع الهزاع')));
 });
 test('features, all usage steps, highlights and notes are explained, not just section titles',()=>{
- const site=normalizeSiteSettings(DEFAULT_SITE_SETTINGS);
+ const site=normalizeSiteSettings({...DEFAULT_SITE_SETTINGS,hiddenSections:[]});
  const text=buildAboutNarration(site).map(x=>x.text).join(' ');
  for(const feature of site.features)assert.ok(text.includes(feature.title),feature.title);
  for(const step of site.steps){
@@ -48,6 +48,7 @@ test('narration respects developer-hidden sections and reorder, and uses edited 
 test('the Arabic sample is explained in Arabic without reading full English text in Arabic voice',()=>{
  const site=normalizeSiteSettings({
   ...DEFAULT_SITE_SETTINGS,
+  hiddenSections:[],
   sampleEnglish:'A technical term only in English that does not appear in Arabic.',
   sampleArabic:'هذا مثال باللغة العربية لتوضيح فهم المصطلح.'
  });
@@ -90,9 +91,6 @@ test('bottom narration player has pause, resume, mute, stop, restart, sections a
  assert.match(speech,/window\.speechSynthesis\.pause\(\)/);
  assert.match(speech,/window\.speechSynthesis\.resume\(\)/);
  assert.match(css,/\.about-narration-slot>\.about-narration\{\s*position:relative/);
- assert.match(css,/\.about-page:has\(\.about-narration\)[\s\S]*?padding-bottom:0/);
- assert.match(css,/@media\(max-width:640px\)/);
- assert.match(css,/\.about-page:has\(\.about-narration\)\{padding-bottom:/);
 });
 test('staff-facing language consistently uses هيئة التدريس and not the shorthand التدريس',async()=>{
  const files=[

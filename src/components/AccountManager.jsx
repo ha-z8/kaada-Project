@@ -92,7 +92,7 @@ export default function AccountManager({currentUserId,onNotify,isSiteOwner=false
   };
   return <div className="accounts-page">
     <header className="accounts-head">
-      <div><div className="eyebrow"><ShieldCheck size={16}/> صلاحيات المشرف</div><h1>إدارة الحسابات</h1><p>أنشئ حسابات أعضاء هيئة التدريس أو المشرفين فقط. الزوار يذاكرون دون حساب، وحساب مطور المنصة محمي.</p></div>
+      <div><h1>إدارة الحسابات</h1><p>أنشئ حسابات أعضاء هيئة التدريس أو المشرفين فقط. الزوار يذاكرون دون حساب، وحساب مطور المنصة محمي.</p></div>
       <button className="primary-btn" onClick={openAdd} disabled={readOnly} title={offlineCopy||networkOffline?offlineMessage:!loaded?'حمّل القائمة أولًا':undefined}><Plus size={18}/> حساب جديد</button>
     </header>
     {(offlineCopy||networkOffline)&&<div className="inline-alert" role="status">
@@ -101,11 +101,6 @@ export default function AccountManager({currentUserId,onNotify,isSiteOwner=false
     {!cacheSaved&&!readOnly&&<div className="inline-alert" role="status">
       القائمة محدثة الآن، لكن المتصفح تعذر عليه تخزينها للعمل دون اتصال. تحقّق من مساحة التخزين وإعدادات الخصوصية.
     </div>}
-    <div className="accounts-summary">
-      <div><Users size={21}/><span>إجمالي الحسابات</span><strong>{loaded?accounts.length:'—'}</strong></div>
-      <div><ShieldCheck size={21}/><span>المشرفون</span><strong>{loaded?accounts.filter(a=>a.role==='admin').length:'—'}</strong></div>
-      <div><UserRound size={21}/><span>أعضاء هيئة التدريس</span><strong>{loaded?accounts.filter(a=>a.role==='teacher').length:'—'}</strong></div>
-    </div>
     <section className="accounts-panel">
       <div className="section-bar compact">
         <div><h2>الحسابات المسجّلة</h2><p className="subtle">لا تُعرض كلمات المرور الحالية لأحد، بما في ذلك المشرف.</p></div>

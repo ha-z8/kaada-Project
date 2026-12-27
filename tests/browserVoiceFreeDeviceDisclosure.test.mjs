@@ -40,9 +40,8 @@ test('UI makes local model preparation and missing downloads clear; narration mi
  const ui=await text('src/components/StudyAudioPanel.jsx');
  const about=await text('src/components/AboutNarration.jsx');
  const app=await text('src/App.jsx');
- assert.match(ui,/أربعة أصوات عصبية ثابتة/);
+ assert.match(ui,/<VoiceCompatibilitySetup/);
  assert.match(ui,/يحتاج تنزيلًا/);
- assert.match(ui,/تحديث حالة الأصوات/);
  assert.match(about,/صوت محلي جاهز/);
  assert.doesNotMatch(ui,/بلا مفاتيح أو اشتراكات|مزود الصوت|خادم الموقع/);
  assert.match(app,/compatibleVoiceGroups\(null,'ar',preparedVoices\)/);

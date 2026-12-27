@@ -6,6 +6,7 @@ import {notifyUser} from '../lib/notifications.js';
 import HsaLoader from './HsaLoader.jsx';
 export default function VoiceCompatibilitySetup({languages=['ar','en'],onPrepared}){
  const [busy,setBusy]=useState(''),[ready,setReady]=useState(readPreparedVoiceFlags),[playing,setPlaying]=useState(''),[progress,setProgress]=useState(0),[online,setOnline]=useState(()=>navigator.onLine!==false);
+ const [lightOpen,setLightOpen]=useState(()=>window.innerWidth<=720);
  const cancel=useRef(null),mounted=useRef(true);
  useEffect(()=>{mounted.current=true;const update=()=>setReady(readPreparedVoiceFlags());const connection=()=>setOnline(navigator.onLine!==false);const report=e=>{if(e.detail?.total)setProgress(Math.min(99,Math.round(e.detail.loaded/e.detail.total*100)));};window.addEventListener(PREPARED_VOICE_EVENT,update);window.addEventListener(OFFLINE_VOICE_EVENT,report);window.addEventListener('online',connection);window.addEventListener('offline',connection);refreshPreparedVoices().catch(()=>{});return()=>{mounted.current=false;window.removeEventListener(PREPARED_VOICE_EVENT,update);window.removeEventListener(OFFLINE_VOICE_EVENT,report);window.removeEventListener('online',connection);window.removeEventListener('offline',connection);cancel.current?.();};},[]);
  const packs=OFFLINE_VOICE_PACKS.filter(v=>languages.includes(v.lang));
@@ -16,14 +17,15 @@ export default function VoiceCompatibilitySetup({languages=['ar','en'],onPrepare
  const studioBusy=studio.some(p=>p.id===busy);
  // One download prepares every high-quality voice, so select one per language.
  const prepareStudio=async()=>{await prepare(studio.slice(0,1));const flags=readPreparedVoiceFlags();for(const lang of languages){const pick=studio.find(p=>p.lang===lang&&flags[p.id]);if(pick)onPrepared?.(lang,pick.id);}};
- const card=(p,action)=><section key={p.id} className="hsa-local-voice-card"><div className="hsa-local-header"><span className="hsa-local-avatar">{p.label[0]}</span><span><strong dir="auto">{p.label}</strong><small>{p.accent} · {p.gender==='female'?'نسائي':'رجالي'}</small><small>{ready[p.id]?'مجهّز على الجهاز':'غير محمّل'}</small></span></div>{action}<button type="button" className="outline-btn" disabled={!ready[p.id]||!!busy||!!playing&&playing!==p.id} onClick={()=>preview(p)}>{playing===p.id?<Square size={15}/>:<Play size={15}/>} {playing===p.id?'إيقاف':'تجربة'}</button></section>;
+ const card=(p,action)=><section key={p.id} className="hsa-local-voice-card"><div className="hsa-local-header"><strong dir="auto">{p.label}</strong><small>{p.lang==='ar'?'عربي':'إنجليزي'}، {ready[p.id]?'مجهّز على الجهاز':'غير محمّل'}</small></div>{action}<button type="button" className="outline-btn" disabled={!ready[p.id]||!!busy||!!playing&&playing!==p.id} onClick={()=>preview(p)}>{playing===p.id?<Square size={15}/>:<Play size={15}/>} {playing===p.id?'إيقاف':'تجربة'}</button></section>;
  return <div className="compat-voice-setup">
-  <div className="hsa-local-header"><div><strong>أصوات بجودة عالية</strong><small>نطق أوضح للعربية والإنجليزية · تنزيل واحد نحو 400 ميجابايت لكل الأصوات · الأنسب للكمبيوتر</small></div></div>
-  <button type="button" className="primary-btn" disabled={!!busy||!!playing||!online||studioReady} onClick={prepareStudio}>{studioBusy?<HsaLoader size={16}/>:studioReady?<CheckCircle2 size={16}/>:<Download size={16}/>} {studioBusy?'جاري التجهيز '+(progress?progress+'%':''):studioReady?'الأصوات العالية جاهزة':'تنزيل الأصوات العالية'}</button>
-  <div className="voice-new-grid">{studio.map(p=>card(p))}</div>
-  <div className="hsa-local-header"><div><strong>أصوات خفيفة</strong><small>للجوال والأجهزة الأقدم · نحو 65 ميجابايت لكل صوت، بالإضافة للمحرك</small></div></div>
-  <div className="voice-new-grid">{light.map(p=>card(p,<button type="button" className="outline-btn" disabled={!!busy||!!playing||!online||ready[p.id]} onClick={()=>prepare([p])}>{busy===p.id?<HsaLoader size={15}/>:ready[p.id]?<CheckCircle2 size={15}/>:<Download size={15}/>} {busy===p.id?'جاري التجهيز '+(progress?progress+'%':''):ready[p.id]?'جاهز':'تنزيل الصوت'}</button>))}</div>
-  {lightMissing.length>1&&<button type="button" className="outline-btn" disabled={!!busy||!!playing||!online} onClick={()=>prepare(lightMissing)}><Download size={16}/> تجهيز الأصوات الخفيفة</button>}
-  <small>لا تُرسل نصوص المناهج إلى مزوّد الصوت. النطق الآلي يحتاج مراجعة المصطلحات المتخصصة. الأصوات العالية من <a href="https://huggingface.co/Supertone/supertonic-3" target="_blank" rel="noreferrer">Supertonic 3</a> وتُستخدم وفق <a href="https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE" target="_blank" rel="noreferrer">رخصتها وقيود الاستخدام</a>.</small>
+  <div className="setup-row"><span><strong>أصوات بجودة عالية</strong><small>نحو 400 ميجابايت، الأنسب للكمبيوتر</small></span>
+   <button type="button" className="primary-btn" disabled={!!busy||!!playing||!online||studioReady} onClick={prepareStudio}>{studioBusy?<HsaLoader size={16}/>:studioReady?<CheckCircle2 size={18}/>:<Download size={18}/>} {studioBusy?'جاري التجهيز '+(progress?progress+'%':''):studioReady?'الأصوات العالية جاهزة':'تنزيل الأصوات العالية'}</button></div>
+  <div className="voice-new-grid">{studio.filter(p=>ready[p.id]).map(p=>card(p))}</div>
+  <details open={lightOpen} onToggle={e=>setLightOpen(e.currentTarget.open)}><summary>أصوات خفيفة للجوال (نحو 65 ميجابايت لكل صوت)</summary>
+   <div className="voice-new-grid">{light.map(p=>card(p,<button type="button" className="outline-btn" disabled={!!busy||!!playing||!online||ready[p.id]} onClick={()=>prepare([p])}>{busy===p.id?<HsaLoader size={15}/>:ready[p.id]?<CheckCircle2 size={17}/>:<Download size={17}/>} {busy===p.id?'جاري التجهيز '+(progress?progress+'%':''):ready[p.id]?'جاهز':'تنزيل الصوت'}</button>))}</div>
+   {lightMissing.length>1&&<button type="button" className="outline-btn" disabled={!!busy||!!playing||!online} onClick={()=>prepare(lightMissing)}><Download size={17}/> تجهيز الأصوات الخفيفة</button>}
+  </details>
+  <small className="setup-credit">الأصوات العالية من <a href="https://huggingface.co/Supertone/supertonic-3" target="_blank" rel="noreferrer">Supertonic 3</a> وتُستخدم وفق <a href="https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE" target="_blank" rel="noreferrer">رخصتها وقيود الاستخدام</a>.</small>
  </div>;
 }

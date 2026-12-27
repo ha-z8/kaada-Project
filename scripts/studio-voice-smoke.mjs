@@ -34,7 +34,7 @@ try{
    this.addEventListener('ended',()=>{item.ended=true},{once:true});return start.apply(this,args);
   };
  });
- const open=async()=>{await page.getByRole('button',{name:'التخزين المحلي'}).click({timeout:25000});};
+ const open=async()=>{await page.getByRole('button',{name:'فتح القائمة'}).click({timeout:25000});await page.getByRole('button',{name:'التخزين المحلي'}).click({timeout:25000});};
  const play=async name=>{
   const count=await page.evaluate(()=>window.__played.length),t=Date.now();
   await page.locator('.hsa-local-voice-card').filter({has:page.getByText(name,{exact:true})}).getByRole('button',{name:'تجربة',exact:true}).click();

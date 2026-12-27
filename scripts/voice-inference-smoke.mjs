@@ -103,7 +103,7 @@ try{
  }),{url:'/assets/'+workerFile,pack:voice});
  {
   // Exercise the actual preparation flow, including model download, OPFS writes and synthesis.
-  await page.getByRole('button',{name:'التخزين المحلي'}).click();
+  await page.getByRole('button',{name:'فتح القائمة'}).click();await page.getByRole('button',{name:'التخزين المحلي'}).click();await page.getByText(/أصوات خفيفة للجوال/).click();
   await page.locator('.hsa-local-voice-card').filter({has:page.getByText(voice.label,{exact:true})}).getByRole('button',{name:prepareLabel,exact:true}).click();
   await page.waitForFunction(id=>JSON.parse(localStorage.getItem('hsa-four-neural-voices-v1')||'{}')[id]===true,voice.id,{timeout:150000});
   const stored=await page.evaluate(async key=>{const root=await navigator.storage.getDirectory();const dir=await root.getDirectoryHandle('hsa-compat-voices-v1');const file=await (await dir.getFileHandle(key+'.onnx')).getFile();return file.size;},voice.modelKey);
@@ -124,7 +124,7 @@ try{
  console.log('PASS offline Piper inference, same voice, WAV bytes='+offline.size);
  {
   await page.reload({waitUntil:'domcontentloaded',timeout:35000});
-  await page.getByRole('button',{name:'التخزين المحلي'}).click({timeout:25000});
+  await page.getByRole('button',{name:'فتح القائمة'}).click({timeout:25000});await page.getByRole('button',{name:'التخزين المحلي'}).click();await page.getByText(/أصوات خفيفة للجوال/).click();
   await page.locator('.hsa-local-voice-card').filter({has:page.getByText(voice.label,{exact:true})}).getByRole('button',{name:previewLabel,exact:true}).click();
   await page.waitForFunction(()=>window.__localPlayback.some(p=>p.ended&&p.state==='running'&&p.duration>0&&p.rms>.0001),{},{timeout:150000});
   await page.locator('.hsa-local-voice-card').filter({has:page.getByText(voice.label,{exact:true})}).getByRole('button',{name:previewLabel,exact:true}).waitFor({timeout:30000});

@@ -41,7 +41,7 @@ export default function MyAccountSettings({profile,role,teamPhotos=[],onAvatarUp
  };
  return <div className="staff-account-page">
   <header className="accounts-head">
-   <div><div className="eyebrow"><UserRound size={16}/> المساحة الشخصية</div>
+   <div>
     <h1>حسابي</h1><p>بيانات حسابك الإداري وأمان تسجيل الدخول، في مكان واحد.</p>
    </div>
   </header>

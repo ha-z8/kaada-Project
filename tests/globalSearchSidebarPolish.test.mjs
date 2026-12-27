@@ -22,17 +22,10 @@ test('Ctrl+F and Cmd+F open study search from any ordinary page, and focus setti
  assert.match(app,/onOpenResult=\{\(targetLessonId,targetSectionId\)=>/);
  assert.match(app,/openLesson\(targetLessonId,targetSectionId\)/);
 });
-test('sidebar expands and collapses for staff and visitors and remembers preference per browser',async()=>{
+test('the top bar holds the three main places and everything else lives in one closable menu',async()=>{
  const app=await source('src/App.jsx');
- const css=await source('src/styles.css');
- assert.match(app,/hsa-sidebar-collapsed/);
- assert.match(app,/sidebar-condensed/);
- assert.match(app,/setSidebarCollapsed\(v=>!v\)/);
- assert.match(app,/aria-label=\{sidebarCollapsed\?'فتح القائمة الجانبية':'طي القائمة الجانبية'\}/);
- assert.match(app,/sidebarCollapsed&&!drawer\?'\/favicon\.svg':'\/hsa-logo\.svg'/);
- assert.match(css,/\.sidebar\.sidebar-condensed\{width:70px;flex:0 0 70px/);
- assert.match(css,/\.sidebar\.sidebar-condensed \.side-scroll/);
- assert.match(css,/@media\(max-width:720px\)[\s\S]*?\.sidebar-collapse-toggle\{display:none\}/);
+ assert.match(app,/className="main-links"/);assert.match(app,/aria-label="فتح القائمة"/);
+ assert.match(app,/className="drawer" role="dialog" aria-modal="true"/);assert.match(app,/e\.key==='Escape'\)setDrawer\(false\)/);
 });
 test('standalone help is gone, but the About page content editor remains intact',async()=>{
  const app=await source('src/App.jsx');
@@ -72,21 +65,14 @@ test('settings shortcut opens the exact field and focuses its enabled editor wit
  assert.match(nav,/onClick=\{\(\)=>onGoTo\?\.\(target\)\}/);
  assert.match(nav,/target\.locked/);
 });
-test('About logo and hero buttons maintain contrast, team photo has subtle corner radius and lighter backdrop',async()=>{
+const luminance=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((sum,v,i)=>sum+v*[.2126,.7152,.0722][i],0);
+const contrast=(a,b)=>{const [x,y]=[luminance(a),luminance(b)].sort((m,n)=>n-m);return (x+.05)/(y+.05)};
+test('text and buttons stay readable in light and dark themes',async()=>{
  const css=await source('src/styles.css');
- assert.match(css,/\.about-hero-logo img\{[\s\S]*?aspect-ratio:770 \/ 480/);
- assert.match(css,/\.about-page-hero \.primary-btn:hover:not\(:disabled\)/);
- assert.match(css,/background:#eaf4ed;color:#11381d/);
- assert.match(css,/\.about-page-hero \.outline-btn:hover:not\(:disabled\)/);
- assert.match(css,/background:rgba\(8,24,16,\.62\)/);
- assert.match(css,/\.team-image-lightbox-backdrop>\.team-image-lightbox-photo\{[\s\S]*?border-radius:14px/);
- assert.doesNotMatch(css,/\.team-image-lightbox\s*\{/);
-});
-
-test('dark theme primary controls remain legible during normal and hover states',async()=>{
- const css=await source('src/styles.css');
- assert.match(css,/:root\[data-theme="dark"\] \.primary-btn\{color:#11381d\}/);
- assert.match(css,/:root\[data-theme="dark"\] \.primary-btn:hover:not\(:disabled\)\{color:#fff\}/);
- assert.match(css,/:root\[data-theme="dark"\] \.home-hero \.primary-btn:hover:not\(:disabled\)\{color:#115740\}/);
- assert.match(css,/:root\[data-theme="dark"\] \.about-page-hero \.primary-btn:hover:not\(:disabled\)/);
+ for(const start of [':root{',':root[data-theme="dark"]{']){
+  const block=css.slice(css.indexOf(start),css.indexOf('}',css.indexOf(start)));
+  const color=name=>{let v=block.match(new RegExp('--'+name+':(#[0-9a-f]+)'))[1];return v.length===4?'#'+[...v.slice(1)].map(c=>c+c).join(''):v;};
+  for(const [text,back] of [['text','bg'],['text','surface-soft'],['muted','bg'],['muted','surface-soft'],['on-primary','primary'],['primary','bg'],['primary','primary-light'],['danger','surface']])
+   assert.ok(contrast(color(text),color(back))>=4.5,start+' '+text+' on '+back+' = '+contrast(color(text),color(back)).toFixed(2));
+ }
 });

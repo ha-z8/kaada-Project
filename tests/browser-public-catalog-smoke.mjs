@@ -5,6 +5,7 @@ try{
  const context=await browser.newContext({serviceWorkers:'allow'});
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  const url=process.env.HSA_TEST_URL||'http://127.0.0.1:4173/';
+ const menu=()=>page.getByRole('button',{name:'فتح القائمة',exact:true}).click();
  await page.goto(url,{waitUntil:'domcontentloaded'});
  for(const name of ['هزاع عبدالاله الهزاع','سالم عبدالوهاب الفدامه','عبدالوهاب خالد الحبابي']){
   await page.getByText(name,{exact:true}).waitFor({timeout:30000});
@@ -12,15 +13,17 @@ try{
  const photos=page.locator('.about-team-section img');await photos.first().waitFor();
  await page.waitForFunction(()=>Array.from(document.querySelectorAll('.about-team-section img')).filter(i=>i.complete&&i.naturalWidth>0).length===3);
  assert.equal(await photos.count(),3);
- await page.getByRole('button',{name:'تقييم المنصة',exact:true}).click();
+ for(const gone of ['الشرح المبسط','الدراسة بدون حساب'])assert.equal(await page.getByText(gone).count(),0,gone);
+ await menu();await page.getByRole('button',{name:'تقييم المنصة',exact:true}).click();
  await page.getByRole('heading',{name:'هل يساعد الموقع على فهم المنهج بشكل مبسط؟',exact:true}).waitFor();
  await page.getByRole('heading',{name:'هل يساعد الموقع على فهم المنهج بشكل أسرع ويوفر جهدًا أكثر؟',exact:true}).waitFor();
- await page.getByRole('button',{name:'لوحة المذاكرة',exact:true}).click();
- await page.getByText('88',{exact:true}).first().waitFor();
- await page.getByRole('button',{name:'قارئ الدروس',exact:true}).click();
+ const library=()=>page.getByRole('navigation').getByRole('button',{name:'المكتبة',exact:true}).click();await library();
+ await page.getByRole('heading',{name:'بحوث العمليات',exact:true}).waitFor();
+ for(const gone of ['الدروس المضافة','الفقرات المتاحة','دروس تابعتها','المواد الدراسية'])assert.equal(await page.getByText(gone).count(),0,gone);
+ await page.locator('button.lesson-open').first().click();
  await page.locator('.document-sheet canvas').waitFor({timeout:30000});
  await page.getByRole('spinbutton',{name:'رقم الصفحة'}).fill('3');
- await page.getByRole('button',{name:'انتقال',exact:true}).click();
+ await page.getByRole('spinbutton',{name:'رقم الصفحة'}).press('Enter');
  await page.locator('.textLayer span').first().waitFor({timeout:30000});
  await page.getByRole('button',{name:'النص والترجمة',exact:true}).click();
  await page.getByText('الفصل 1',{exact:true}).first().waitFor();
@@ -31,12 +34,12 @@ try{
  await context.setOffline(true);await page.reload({waitUntil:'domcontentloaded'});
  await page.getByText('هزاع عبدالاله الهزاع',{exact:true}).waitFor({timeout:30000});
  assert.deepEqual(await snapshot(),expected);
- await page.getByRole('button',{name:'تقييم المنصة',exact:true}).click();
+ await menu();await page.getByRole('button',{name:'تقييم المنصة',exact:true}).click();
  await page.getByRole('heading',{name:'هل يساعد الموقع على فهم المنهج بشكل مبسط؟',exact:true}).waitFor();
- await page.getByRole('button',{name:'قارئ الدروس',exact:true}).click();
+ await library();await page.locator('button.lesson-open').first().click();
  await page.locator('.document-sheet canvas').waitFor({timeout:30000});
  await page.getByRole('spinbutton',{name:'رقم الصفحة'}).fill('3');
- await page.getByRole('button',{name:'انتقال',exact:true}).click();
+ await page.getByRole('spinbutton',{name:'رقم الصفحة'}).press('Enter');
  await page.locator('.textLayer span').first().waitFor({timeout:30000});
  assert.equal(errors.length,0,errors.join('\n'));console.log('Verified original team/photos, feedback, 105 sections / 105 translations, original PDF and offline reload.');
 }finally{await browser.close();}

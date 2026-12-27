@@ -198,7 +198,7 @@ export default function SiteSettingsPage({settings=DEFAULT_SITE_SETTINGS,onSaved
   <AboutPage settings={draft} preview onBack={()=>setPreview(false)}/>
  </div>;
  return <div className="site-settings-page">
-  <header className="accounts-head"><div><div className="eyebrow"><Settings2 size={16}/> تخصيص المنصة</div><h1>إعدادات المنصة والتخصيص</h1><p>تحكم بأقسام الدليل والمحتوى التعريفي والقائمة الجانبية. الهوية وفريق العمل ظاهران للقراءة، ويحدّد مطور المنصة صلاحية تعديلهما للمشرفين.</p></div></header>
+  <header className="accounts-head"><div><h1>إعدادات المنصة والتخصيص</h1><p>تحكم بأقسام الدليل والمحتوى التعريفي والقائمة الجانبية. الهوية وفريق العمل ظاهران للقراءة، ويحدّد مطور المنصة صلاحية تعديلهما للمشرفين.</p></div></header>
   <SettingsNavigator query={settingsQuery} setQuery={setSettingsQuery}
    group={settingsGroup} setGroup={setSettingsGroup} matches={visiblePanels} isDeveloper={isSiteOwner}
    targets={searchTargets} onGoTo={goToSetting}

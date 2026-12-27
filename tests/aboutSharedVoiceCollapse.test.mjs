@@ -36,7 +36,7 @@ test('Selecting a voice from About changes the shared voice selection for future
 
 test('About sound controls can collapse into a small accessible button without stopping playback',async()=>{
  const component=await source('src/components/AboutNarration.jsx');
- const css=await source('src/styles.css');
+ const css=await source('src/staff.css');
  assert.match(component,/COLLAPSED_STORAGE_KEY='hsa-about-narration-collapsed-v1'/);
  assert.match(component,/localStorage\.getItem\(COLLAPSED_STORAGE_KEY\)/);
  assert.match(component,/localStorage\.setItem\(COLLAPSED_STORAGE_KEY,String\(value\)\)/);
@@ -47,7 +47,6 @@ test('About sound controls can collapse into a small accessible button without s
  assert.match(component,/onClick=\{\(\)=>setCollapsedSaved\(true\)\}/);
  assert.match(css,/\.about-narration\.is-collapsed\{/);
  assert.match(css,/\.about-narration-expand\{/);
- assert.match(css,/\.about-page:has\(\.about-narration\.is-collapsed\)/);
  const collapse=sliceBetween(component,'const setCollapsedSaved=value=>{','const cancel=');
  assert.ok(!collapse.includes('stopSpeech(')&&!collapse.includes('cancel('),
   'Collapsing must not stop or restart the narrator');

@@ -117,7 +117,7 @@ const LEGACY_SITE_SETTINGS=Object.freeze({
 const CURRENT_ABOUT_GUIDE={
   "aboutEyebrow": "دليلك للمذاكرة",
   "aboutTitle": "منهجك الأصلي، تجربة مذاكرة متكاملة",
-  "aboutIntro": "تتيح لك HSA 4 Study قراءة الكتاب بتصميمه الأصلي، والاستماع إليه بالعربية والإنجليزية، وتحديد الكلمات والفقرات وحفظ ملاحظاتك. يمكنك المذاكرة مباشرة دون حساب.",
+  "aboutIntro": "تتيح لك HSA 4 Study قراءة الكتاب بتصميمه الأصلي، والاستماع إليه بالعربية والإنجليزية، وتحديد الكلمات والفقرات وحفظ ملاحظاتك.",
   "heroVisualLabel": "المنهج الأصلي",
   "heroVisualLanguages": "EN · AR",
   "missionTitle": "من الكتاب إلى الفهم",
@@ -126,10 +126,6 @@ const CURRENT_ABOUT_GUIDE={
     {
       "id": "source",
       "text": "عرض الكتاب بتنسيقه الأصلي"
-    },
-    {
-      "id": "explain",
-      "text": "شرح مستقل باللغتين"
     },
     {
       "id": "resume",
@@ -156,12 +152,6 @@ const CURRENT_ABOUT_GUIDE={
       "icon": "check",
       "title": "التظليل والملاحظات",
       "text": "حدد كلمات أو فقرات متعددة، واختر اللون والتصنيف، واحفظ ملاحظاتك في مركز التحديدات."
-    },
-    {
-      "id": "explain",
-      "icon": "book",
-      "title": "الشرح العلمي",
-      "text": "افتح تبويب الشرح لفهم الفكرة بالعربية أو الإنجليزية، واستمع إلى الشرح المتوفر."
     },
     {
       "id": "listen",
@@ -194,7 +184,7 @@ const CURRENT_ABOUT_GUIDE={
     {
       "id": "library",
       "title": "اختر المادة",
-      "text": "ابدأ من المكتبة دون إنشاء حساب، وافتح المنهج المنشور الذي تحتاجه."
+      "text": "ابدأ من المكتبة، وافتح المنهج المنشور الذي تحتاجه."
     },
     {
       "id": "read",
@@ -235,7 +225,11 @@ const CURRENT_ABOUT_GUIDE={
     }
   ]
 };
-export const DEFAULT_SITE_SETTINGS=Object.freeze({...LEGACY_SITE_SETTINGS,...CURRENT_ABOUT_GUIDE});
+export const DEFAULT_SITE_SETTINGS=Object.freeze({...LEGACY_SITE_SETTINGS,...CURRENT_ABOUT_GUIDE,
+ // Short by default; the owner can show the other sections from the site settings.
+ sectionOrder:['features','team','mission','steps','sample','notes'],hiddenSections:['mission','steps','sample','notes']});
+// Retired About entries that copies saved in visitors' browsers may still hold.
+const RETIRED_ITEMS=new Set(['explain','explanation','account']);
 function upgradeAboutDefaults(raw){
  const next={...raw};
  for(const key of Object.keys(CURRENT_ABOUT_GUIDE)){
@@ -258,7 +252,7 @@ const safeId=(id,fallback)=>/^[a-zA-Z0-9_-]{1,80}$/.test(String(id||''))?String(
 export const validTeamAvatarPath=path=>typeof path==='string'&&/^team\/[a-f0-9-]{36}[.]webp$/i.test(path);
 
 function normalizeItems(input,fallback,maximum,map){
- return (Array.isArray(input)?input:fallback).slice(0,maximum).map(map);
+ return (Array.isArray(input)?input:fallback).filter(x=>!RETIRED_ITEMS.has(x?.id)).slice(0,maximum).map(map);
 }
 export function socialHref(platform,value){
  const raw=trim(value,500);
@@ -313,7 +307,7 @@ export function normalizeSiteSettings(raw){
   : START_PAGE_IDS.find(id=>output.publicPages.includes(id))||'home';
  const order=Array.isArray(input.sectionOrder)?input.sectionOrder:[];
  output.sectionOrder=[...new Set([...order,...ABOUT_SECTION_IDS])].filter(id=>ABOUT_SECTION_IDS.includes(id));
- output.hiddenSections=[...new Set(Array.isArray(input.hiddenSections)?input.hiddenSections:[])].filter(id=>ABOUT_SECTION_IDS.includes(id));
+ output.hiddenSections=[...new Set(Array.isArray(input.hiddenSections)?input.hiddenSections:DEFAULT_SITE_SETTINGS.hiddenSections)].filter(id=>ABOUT_SECTION_IDS.includes(id));
  // Deliberately never expose or persist a platform-wide social account collection.
  // Contacts belong only to members of the credited team.
  return output;
