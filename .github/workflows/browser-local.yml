@@ -1,7 +1,7 @@
 name: Local browser verification
 on:
   push:
-    branches: [browser-local-quiz]
+    branches: [browser-local-quiz, main]
   workflow_dispatch:
 jobs:
   browser-verification:
