@@ -71,6 +71,6 @@ test('original online voices are passed as the exact English and Arabic SpeechSy
 
 test('all main playback panels use the same fixed on-device voices',async()=>{
  const ui=await src('src/components/StudyAudioPanel.jsx');const about=await src('src/components/AboutNarration.jsx');const app=await src('src/App.jsx');
- assert.match(ui,/onPreview\(language,v\.id\)/);
+ assert.match(ui,/أربعة أصوات عصبية/);assert.match(ui,/onPreview\(language,v\.id\)/);
  assert.match(app,/narrationVoice=\{effectiveArVoice\}/);assert.match(about,/piper:ar_JO-kareem-medium/);assert.match(about,/VoiceCompatibilitySetup/);
 });

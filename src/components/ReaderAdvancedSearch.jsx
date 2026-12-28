@@ -1,5 +1,5 @@
 import {useEffect,useMemo,useState} from 'react';
-import {ChevronDown,Filter,Search,X} from 'lucide-react';
+import {BookOpen,Check,ChevronDown,ChevronLeft,Filter,Search,SlidersHorizontal,X} from 'lucide-react';
 import {
  buildLessonSearchIndex,searchLessonIndex,highlightSearchParts,
  SEARCH_FIELDS,SEARCH_MODES
@@ -38,6 +38,18 @@ export default function ReaderAdvancedSearch({library,activeLessonId,onOpenResul
  const applied=scope==='current'||subjectId!=='all'||lessonId!=='all'||field!=='all'||mode!=='all'||type!=='all';
  const open=result=>onOpenResult(result.lessonId,result.sectionId);
  return <section className="reader-advanced-search" aria-label="البحث المتقدم في المواد والدروس">
+  <div className="reader-search-heading">
+   <div className="reader-search-heading-title"><span className="reader-search-heading-icon"><Search size={20}/></span>
+    <div><h2>البحث المتقدم في الدروس</h2>
+     <p>ابحث في موضوع أو عنوان درس، أو في أي فقرة وترجمتها، ثم انتقل للموضع مباشرة.</p>
+    </div>
+   </div>
+   <button type="button" className={'reader-search-filter-trigger'+(showFilters?' selected':'')}
+    onClick={()=>setShowFilters(v=>!v)} aria-expanded={showFilters} aria-controls="reader-search-options">
+    <SlidersHorizontal size={16}/> تصفية متقدمة {applied&&<span className="reader-search-filter-dot" aria-label="توجد تصفيات نشطة"/>}
+    <ChevronDown size={15}/>
+   </button>
+  </div>
   <div className="reader-search-input-wrap">
    <Search size={20} aria-hidden="true"/>
    <input type="search" autoFocus={autoFocus} value={query} onChange={event=>setQuery(event.target.value)}
@@ -51,10 +63,11 @@ export default function ReaderAdvancedSearch({library,activeLessonId,onOpenResul
     aria-label="مسح البحث" title="مسح البحث"><X size={17}/></button>}
   </div>
   <div className="reader-search-quick-scopes" role="group" aria-label="نطاق البحث">
-   <button type="button" className="chip" aria-pressed={scope==='all'} onClick={()=>setScope('all')}>كل الدروس</button>
-   <button type="button" className="chip" aria-pressed={scope==='current'} disabled={!activeLessonId} onClick={()=>setScope('current')}>الدرس المفتوح</button>
-   <button type="button" className="chip" onClick={()=>setShowFilters(v=>!v)} aria-expanded={showFilters} aria-controls="reader-search-options">تصفية</button>
-   {applied&&<button type="button" className="chip" onClick={resetFilters}>مسح التصفية</button>}
+   <button type="button" className={scope==='all'?'active':''} aria-pressed={scope==='all'}
+    onClick={()=>setScope('all')}>جميع المواد والدروس</button>
+   <button type="button" className={scope==='current'?'active':''} aria-pressed={scope==='current'}
+    disabled={!activeLessonId} onClick={()=>setScope('current')}>الدرس المفتوح</button>
+   {applied&&<button type="button" className="reader-search-clear-filters" onClick={resetFilters}>مسح التصفيات</button>}
   </div>
   {showFilters&&<div id="reader-search-options" className="reader-search-advanced-filters">
    <label>المادة
@@ -96,11 +109,14 @@ export default function ReaderAdvancedSearch({library,activeLessonId,onOpenResul
     {hits.slice(0,visible).map(hit=><button type="button" key={hit.key}
      className="reader-search-result" onClick={()=>open(hit)}
      aria-label={'فتح '+hit.lessonTitle+(hit.sectionId?'، المقطع '+(hit.sectionPosition+1):'')}>
+     <span className="reader-search-result-icon"><BookOpen size={18}/></span>
      <span className="reader-search-result-details">
-      <span className="reader-search-result-breadcrumb">{hit.lessonTitle}</span>
+      <span className="reader-search-result-breadcrumb">{hit.subjectTitle} <ChevronLeft size={12}/> {hit.lessonTitle}</span>
       <strong>{hit.type==='lesson'?<Highlight text={hit.lessonTitle} query={query}/>:('المقطع '+(hit.sectionPosition+1))}</strong>
       <span className="reader-search-result-excerpt" dir="auto"><Highlight text={hit.excerpt} query={query}/></span>
+      <small><span>{hit.matchLabel}</span><span>{hit.type==='lesson'?'موضوع أو عنوان':'فقرة دراسية'}</span></small>
      </span>
+     <span className="reader-search-result-open"><ChevronLeft size={19}/></span>
     </button>)}
    </div>:<div className="reader-search-no-results">
     <Search size={25}/>
@@ -108,6 +124,8 @@ export default function ReaderAdvancedSearch({library,activeLessonId,onOpenResul
    </div>}
    {visible<hits.length&&<button type="button" className="reader-search-show-more"
     onClick={()=>setVisible(v=>v+PAGE_SIZE)}>عرض المزيد ({hits.length-visible} متبقية) <ChevronDown size={17}/></button>}
-  </div>:null}
+  </div>:<div className="reader-search-help">
+   <Check size={14}/> البحث يشمل جميع الفصول والمقاطع باللغة العربية والإنجليزية؛ لا يحتاج تسجيل دخول.
+  </div>}
  </section>;
 }

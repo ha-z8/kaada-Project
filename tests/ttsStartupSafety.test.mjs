@@ -30,6 +30,7 @@ test('browser-voice panel contains the original groups and preview, without hidd
  assert.match(ui,/<VoiceSelection language="ar"/);
  assert.match(ui,/onPreview\(language,v\.id\)/);
  assert.match(ui,/disabled=\{!v\.ready\}/);
+ assert.match(ui,/أربعة أصوات عصبية/);
  assert.match(ui,/يحتاج تنزيلًا/);
  assert.doesNotMatch(ui,/OfflineModelCatalog|onInstallOfflineVoice|onInstallAllOfflineVoices|onnx|piper/);
 });

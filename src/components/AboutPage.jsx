@@ -1,8 +1,8 @@
 import {useCallback,useState} from 'react';
 import {
- BookOpen,Headphones,Languages,FileText,ShieldCheck,
- Volume2,CheckCircle2,Sparkles,SunMoon,Globe2,
- Mail,Link2,Settings2,Info,Heart,Search,UserRound,Library
+ ArrowLeft,BookOpen,BookText,Headphones,Languages,FileText,ShieldCheck,
+ Volume2,Layers3,CheckCircle2,Sparkles,SunMoon,Users,PlayCircle,Globe2,
+ Mail,Link2,Settings2,Info,Heart,Search,UserRound,Library,Maximize2
 } from 'lucide-react';
 import {DEFAULT_SITE_SETTINGS,SOCIAL_PLATFORMS,normalizeSiteSettings,socialHref} from '../lib/siteSettings.js';
 import {SOCIAL_BRANDS} from '../lib/socialBrands.js';
@@ -77,7 +77,7 @@ export function TeamAvatar({member,scale=1,onImageSize}){
 }
 export default function AboutPage({
  settings=DEFAULT_SITE_SETTINGS,onSettings,onBack,preview=false,
- backLabel='ابدأ الدراسة',narrationVoice='',narrationVoices,
+ backLabel='العودة إلى المكتبة',narrationVoice='',narrationVoices,
  onNarrationVoiceChange,narrationSpeed=1,onNarrationSpeedChange,narrationVolume=1
 }){
  const site=normalizeSiteSettings(settings);
@@ -86,29 +86,75 @@ export default function AboutPage({
  const renderSection=id=>{
   if(site.hiddenSections.includes(id))return null;
   switch(id){
-   case 'mission':return <section className="about-section" key={id}><h2>{site.missionTitle}</h2><p>{site.mission}</p>
-    {!!site.highlights.length&&<ul className="about-points">{site.highlights.map(item=><li key={item.id}><CheckCircle2 size={20}/>{item.text}</li>)}</ul>}</section>;
-   case 'features':return <section className="about-section" key={id}><h2>{site.featuresTitle}</h2>
-    <dl className="about-features">{site.features.map(({id,icon,title,text})=>{const Icon=FEATURE_ICONS[icon]||BookOpen;return <div key={id}><Icon size={24} aria-hidden="true"/><dt>{title}</dt><dd>{text}</dd></div>;})}</dl></section>;
-   case 'steps':return <section className="about-section" key={id}><h2>{site.stepsTitle}</h2><ol className="about-steps">{site.steps.map(step=><li key={step.id}><strong>{step.title}</strong><p>{step.text}</p></li>)}</ol></section>;
-   case 'sample':return <section className="about-section" key={id}><h2>{site.sampleTitle}</h2><p dir="ltr">{site.sampleEnglish}</p><p>{site.sampleArabic}</p></section>;
-   case 'notes':return <section className="about-section" key={id}><h2>{site.notesTitle}</h2><ul className="about-points">{site.notes.map(note=><li key={note.id}><Info size={20}/>{note.text}</li>)}</ul></section>;
-   case 'team':return <section className="about-section about-team-section" key={id}><h2>{site.teamTitle}</h2>
-    {site.team.length?<div className="about-team">{site.team.map(member=><article key={member.id}>
-     {teamAvatarPublicUrl(member.avatarPath)?<button type="button" className="about-member-photo-trigger" aria-label={'عرض صورة '+member.name+' بحجم كبير'} onClick={()=>setViewedMember(member)}><TeamAvatar member={member}/></button>:<TeamAvatar member={member}/>}
-     <div><h3>{member.name}</h3>{member.role&&<strong>{member.role}</strong>}{member.bio&&<p>{member.bio}</p>}<SocialLinks links={member.socials} compact/></div>
-    </article>)}</div>:<p>{site.teamEmpty}</p>}</section>;
+   case 'mission':return <section className="about-section" key={id} aria-labelledby="about-mission">
+    <div className="about-section-heading"><span className="about-kicker">{site.missionKicker}</span><h2 id="about-mission">{site.missionTitle}</h2></div>
+    <p className="about-mission-copy">{site.mission}</p>
+    {!!site.highlights.length&&<div className="about-mini-highlights">{site.highlights.map(item=><span key={item.id}><CheckCircle2 size={17}/>{item.text}</span>)}</div>}
+   </section>;
+   case 'features':return <section className="about-section" key={id} aria-labelledby="about-features">
+    <div className="about-section-heading"><span className="about-kicker">{site.featuresKicker}</span><h2 id="about-features">{site.featuresTitle}</h2><p>{site.featuresIntro}</p></div>
+    <div className="about-feature-grid">{site.features.map(({id,icon,title,text})=>{
+     const Icon=FEATURE_ICONS[icon]||BookOpen;
+     return <article key={id} className="about-feature-card"><span className="about-feature-icon"><Icon size={23}/></span><h3>{title}</h3><p>{text}</p></article>;
+    })}</div>
+   </section>;
+   case 'steps':return <section className="about-section about-process" key={id} aria-labelledby="about-steps">
+    <div className="about-section-heading"><span className="about-kicker">{site.stepsKicker}</span><h2 id="about-steps">{site.stepsTitle}</h2><p>{site.stepsIntro}</p></div>
+    <div className="about-steps-grid">{site.steps.map((step,i)=><div key={step.id} className="about-step">
+     <span className="about-step-count">{String(i+1).padStart(2,'0')}</span><h3>{step.title}</h3><p>{step.text}</p>
+    </div>)}</div>
+   </section>;
+   case 'sample':return <section className="about-section about-process" key={id} aria-labelledby="about-sample">
+    <div className="about-reading-sample">
+     <div className="about-sample-heading"><span id="about-sample"><Languages size={19}/>{site.sampleTitle}</span><small>{site.sampleSubtitle}</small></div>
+     <div className="about-sample-grid">
+      <div dir="ltr"><span>{site.sampleEnglishLabel}</span><p>{site.sampleEnglish}</p></div>
+      <div dir="rtl"><span>{site.sampleArabicLabel}</span><p>{site.sampleArabic}</p></div>
+     </div>
+     <p className="about-sample-foot"><PlayCircle size={16}/>{site.sampleFoot}</p>
+    </div>
+   </section>;
+   case 'notes':return <section className="about-section" key={id} aria-labelledby="about-notes">
+    <div className="about-section-heading"><span className="about-kicker">{site.notesKicker}</span><h2 id="about-notes">{site.notesTitle}</h2></div>
+    <div className="about-notes-grid">{site.notes.map(note=><p key={note.id}><Info size={19}/>{note.text}</p>)}</div>
+   </section>;
+   case 'team':return <section className="about-section about-team-section" key={id} aria-labelledby="about-team">
+    <div className="about-section-heading"><span className="about-kicker"><Users size={16}/>{site.teamKicker}</span><h2 id="about-team">{site.teamTitle}</h2><p>{site.teamIntro}</p></div>
+    {site.team.length?<div className="about-team-grid">{site.team.map(member=><article key={member.id} className="about-team-card">
+     {teamAvatarPublicUrl(member.avatarPath)
+       ?<button type="button" className="about-member-photo-trigger"
+          title={'عرض صورة '+member.name} aria-label={'عرض صورة '+member.name+' بحجم كبير'}
+          onClick={()=>setViewedMember(member)}>
+          <TeamAvatar member={member}/>
+          <span className="about-member-photo-zoom" aria-hidden="true"><Maximize2 size={14}/></span>
+        </button>
+       :<TeamAvatar member={member}/>}
+     <div className="about-member-text"><h3>{member.name}</h3><span>{member.role||''}</span>{member.bio&&<p>{member.bio}</p>}</div>
+     <SocialLinks links={member.socials} compact/>
+    </article>)}</div>:<div className="about-empty-team">{site.teamEmpty}</div>}
+   </section>;
    default:return null;
   }
  };
  return <div className="about-page">
-  <header className="about-hero">
-   <img src="/hsa-logo.svg" width="200" height="125" alt={'شعار '+site.siteName}/>
-   <h1>{site.aboutTitle}</h1>
-   <p>{site.aboutIntro}</p>
-   <div className="about-hero-actions">
-    {onBack&&<button type="button" onClick={onBack} className="primary-btn">{preview?'العودة للإعدادات':backLabel}</button>}
-    {onSettings&&<button type="button" className="outline-btn" onClick={onSettings}><Settings2 size={18}/> تخصيص الصفحة</button>}
+  <header className="about-page-hero">
+   <div className="about-hero-content">
+    <div className="eyebrow"><Sparkles size={16}/>{site.aboutEyebrow}</div>
+    <div className="about-hero-logo"><img src="/hsa-logo.svg" alt={'شعار '+site.siteName}/></div>
+    <h1>{site.aboutTitle}</h1>
+    <p>{site.aboutIntro}</p>
+    <div className="about-hero-actions">
+     {onBack&&<button type="button" onClick={onBack} className="primary-btn"><BookOpen size={17}/> {preview?'العودة للإعدادات':backLabel} <ArrowLeft size={17}/></button>}
+     {onSettings&&<button type="button" className="outline-btn" onClick={onSettings}><Settings2 size={17}/> تخصيص الصفحة</button>}
+    </div>
+   </div>
+   <div className="about-hero-visual" aria-hidden="true">
+    <div className="about-visual-language">{site.heroVisualLanguages}</div>
+    <div className="about-visual-paper">
+     <span className="about-visual-label"><BookOpen size={16}/>{site.heroVisualLabel}</span>
+     <i/><i/><i className="short"/><div className="about-visual-divider"/><i/><i className="short"/>
+    </div>
+    <span className="about-visual-float"><Headphones size={27}/></span>
    </div>
   </header>
   {!preview&&site.aboutNarrationEnabled&&<div className="about-narration-slot">

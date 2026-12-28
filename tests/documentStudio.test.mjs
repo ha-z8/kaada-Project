@@ -8,7 +8,7 @@ test('studio uses a single page viewport and player, with contextual annotation 
  assert.equal((source.match(/className="document-sheet-wrap"/g)||[]).length,1);
  assert.equal((source.match(/className="document-reader-dock"/g)||[]).length,1);
  assert.match(source,/DocumentPageNavigator/);assert.match(source,/studio-panel-scroll/);
- assert.match(source,/previewSpeaker/);assert.match(source,/\{isAdmin&&</);
+ assert.match(source,/previewSpeaker/);assert.match(source,/\{isAdmin&&blob&&/);
 });
 test('about guide describes current original document and preserves custom identity',()=>{
  const site=normalizeSiteSettings({siteName:'Custom',aboutTitle:'Custom guide',team:[]});

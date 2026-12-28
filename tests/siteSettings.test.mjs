@@ -7,10 +7,10 @@ import {SOCIAL_BRANDS} from '../src/lib/socialBrands.js';
 test('default About page teaches public entry and device progress while crediting team',()=>{
  const settings=normalizeSiteSettings();
  assert.equal(settings.siteName,'HSA 4 Study');
- assert.match(settings.steps[0].text,/المكتبة/);
- assert.ok(!settings.features.some(f=>['explain','account'].includes(f.id)));
+ assert.match(settings.steps[0].text,/دون إنشاء حساب/);
+ assert.match(settings.steps[1].text,/لوحة المذاكرة/);
  assert.match(settings.steps.at(-1).text,/المحفوظ محليًا/);
- assert.ok(settings.features.length>=5);
+ assert.ok(settings.features.length>=7);
  assert.equal(settings.team[0].name,'هزاع الهزاع');
  assert.deepEqual(settings.team[0].socials.map(s=>s.platform),['github']);
  assert.deepEqual(settings.sectionOrder,ABOUT_SECTION_IDS);

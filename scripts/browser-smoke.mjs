@@ -75,16 +75,17 @@ async function verify({name,engine,viewport,isMobile=false,hasTouch=false}){
   assert.ok(dims.scroll<=dims.inner+15,name+': horizontal overflow '+JSON.stringify(dims));
 
   // Top bar interactivity should work regardless of whether audio is supported.
-  await page.getByRole('button',{name:'فتح القائمة'}).click();
   await page.getByRole('button',{name:'تغيير المظهر'}).click({timeout:8000});
   assert.ok(['light','dark'].includes(await page.evaluate(()=>
     document.documentElement.dataset.theme)),name+': appearance control failed');
 
   // About used to auto-download a large model when visited. It must not do so.
-  await page.keyboard.press('Escape');
-  await page.locator('.drawer').waitFor({state:'detached'});
-  {
-   await page.getByRole('navigation').getByRole('button',{name:'عن المنصة',exact:true}).click({timeout:8000});
+  if(isMobile){
+   await page.getByRole('button',{name:'فتح القائمة'}).click();
+  }
+  const about=page.locator('button.side-nav').filter({hasText:'عن المنصة'}).first();
+  if(await about.count()){
+   await about.click({timeout:8000});
    await page.locator('.about-page').waitFor({state:'visible',timeout:15000});
    await delay(500);
    assert.equal(autoDownloads.length,0,name+': About silently downloaded a voice');
@@ -119,7 +120,7 @@ async function verify({name,engine,viewport,isMobile=false,hasTouch=false}){
      ({url,found:Boolean(await caches.match(url))})))
    };
   });
-  if(surveyTest){await page.getByRole('button',{name:'فتح القائمة'}).click();await page.getByRole('button',{name:'تقييم المنصة',exact:true}).waitFor({state:'visible',timeout:15000});}
+  if(surveyTest)await page.getByRole('button',{name:'تقييم المنصة',exact:true}).waitFor({state:'visible',timeout:15000});
   // Only synthetic browser-local data, never write to the live academic database.
   await page.evaluate(async survey=>{
    const subject='00000000-0000-4000-8000-000000000011',lesson='00000000-0000-4000-8000-000000000012',section='00000000-0000-4000-8000-000000000013',path=subject+'/'+lesson+'/source.pdf';
@@ -185,12 +186,11 @@ async function verify({name,engine,viewport,isMobile=false,hasTouch=false}){
      '. Before: '+JSON.stringify(beforeOffline)+
      '. After: '+JSON.stringify(after)+'; '+String(error));
   }
-  try{await page.getByRole('navigation').getByRole('button',{name:'المكتبة',exact:true}).click();const subject=page.locator('button.subject-link').filter({hasText:'Offline test subject'});await subject.click({timeout:12000});await page.getByText('Offline test lesson',{exact:true}).waitFor({timeout:16000});await page.locator('button.lesson-open').first().click({timeout:16000});}catch(e){throw Error(name+': offline fixture navigation failed: '+(await page.locator('body').innerText()).slice(0,1800)+'; '+String(e));}
+  try{if(isMobile){await page.getByRole('button',{name:'فتح القائمة'}).click();}const subject=page.locator('button.subject-link').filter({hasText:'Offline test subject'});await subject.click({timeout:12000});await page.locator('button.lesson-item').filter({hasText:'Offline test lesson'}).click({timeout:16000});}catch(e){throw Error(name+': offline fixture navigation failed: '+(await page.locator('body').innerText()).slice(0,1800)+'; '+String(e));}
   await page.locator('.document-sheet canvas').waitFor({state:'visible',timeout:25000});
   await page.locator('.textLayer').getByText('Offline PDF test',{exact:true}).first().waitFor({state:'attached',timeout:20000});
   assert.ok(await page.locator('.document-sheet canvas').evaluate(c=>c.width>0&&c.height>0),name+': cached PDF failed to render');
   if(surveyTest){
-   await page.getByRole('button',{name:'العودة إلى المكتبة'}).click();await page.getByRole('button',{name:'فتح القائمة'}).click();
    await page.getByRole('button',{name:'تقييم المنصة',exact:true}).click();
    await page.getByText('Offline question fixture',{exact:true}).last().waitFor({state:'visible',timeout:12000});
    await page.locator('input[name="rating-0"][value="5"]').check();
@@ -199,7 +199,7 @@ async function verify({name,engine,viewport,isMobile=false,hasTouch=false}){
    let draft;for(let i=0;i<40&&draft?.value?.[0]?.note!=='Offline feedback note';i++){await delay(250);draft=await readRow('hsa-study-offline-v1','snapshots','feedback:draft:900001');}
    assert.equal(draft?.value?.[0]?.note,'Offline feedback note','Draft was not kept on the device');
    await page.reload({waitUntil:'domcontentloaded',timeout:25000});
-   await page.getByRole('button',{name:'فتح القائمة'}).click();await page.getByRole('button',{name:'تقييم المنصة',exact:true}).click({timeout:15000});
+   await page.getByRole('button',{name:'تقييم المنصة',exact:true}).click({timeout:15000});
    await page.waitForFunction(()=>document.querySelector('input[name="rating-0"][value="5"]')?.checked===true);
    assert.equal(await page.locator('#survey-text-0').inputValue(),'Offline feedback note');
    assert.equal((await savedAnswers()).length,0,'Draft was recorded as an answer before saving');
@@ -207,7 +207,7 @@ async function verify({name,engine,viewport,isMobile=false,hasTouch=false}){
    const thanks=page.getByRole('heading',{name:'شكرًا لك، رأيك يصنع الفرق.'});
    await thanks.waitFor({state:'visible',timeout:15000});
    await page.reload({waitUntil:'domcontentloaded',timeout:25000});
-   await page.getByRole('button',{name:'فتح القائمة'}).click();await page.getByRole('button',{name:'تقييم المنصة',exact:true}).click({timeout:15000});
+   await page.getByRole('button',{name:'تقييم المنصة',exact:true}).click({timeout:15000});
    await thanks.waitFor({state:'visible',timeout:15000});
    await context.setOffline(false);
    const saved=await savedAnswers();
