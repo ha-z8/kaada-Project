@@ -94,7 +94,7 @@ function AuthScreen({onBack,site}){
     try{
       const email=usernameLoginEmail(normalizeUsername(username));
       const {data,error}=await localDb.auth.signInWithPassword({email,password});
-      if(error)throw Error('اسم المستخدم أو كلمة المرور غير صحيح.');
+      if(error)throw error;
       const staffRole=await api.loadMyRole(data?.user?.id);
       if(!['admin','teacher'].includes(staffRole)){
        await localDb.auth.signOut();

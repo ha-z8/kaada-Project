@@ -1,7 +1,9 @@
-// Authoritative per-origin database. No network calls; permissions are application
+// Authoritative per-origin database. The only network call confirms an original
+// staff account on its first sign-in; permissions are application
 // controls on a trusted local device, not a security boundary against its owner.
 import bcrypt from 'bcryptjs';
 import {PUBLIC_SEED_VERSION,loadPublicSeed,mergePublicSeed,needsPublicSeed} from './publicSeed.js';
+import {verifyPreviousAccount} from './previousAccounts.js';
 import {normalizeUsername,validUsername,usernameLoginEmail} from './username.js';
 const DB='hsa-browser-local-v1', SESSION='hsa-local-session';
 const tableNames=['subjects','lessons','sections','study_progress','app_roles','user_profiles','account_signup_attempts','site_settings','site_owners','site_edit_permissions','offline_edit_receipts','platform_incidents','study_document_publications','study_document_attachments','site_feedback_form','site_feedback_responses'];
@@ -96,8 +98,23 @@ async function account(action,fields={}){const hash=fields.password?await passwo
  const id=fields.user_id,p=t.user_profiles.find(x=>x.user_id===id),u=s.users.find(x=>x.id===id);if(!p||!u||owner(s,id)&&id!==uid())throw fail('الحساب غير متاح للتعديل.');
  if(action==='delete'){if(id===uid()||owner(s,id))throw fail('لا يمكن حذف حسابك أو حساب المالك.');s.users=s.users.filter(x=>x.id!==id);for(const k of ['user_profiles','app_roles','study_progress'])t[k]=t[k].filter(x=>x.user_id!==id);return {ok:true};}
  if(action==='update'){const name=normalizeUsername(fields.username||p.username);if(!validUsername(name)||t.user_profiles.some(x=>x.user_id!==id&&normalizeUsername(x.username)===name))throw fail('اسم المستخدم غير متاح.');Object.assign(p,{username:name,display_name:String(fields.display_name??p.display_name),avatar_path:fields.avatar_path??p.avatar_path});u.email=usernameLoginEmail(name);u.raw_user_meta_data={...u.raw_user_meta_data,username:name,display_name:p.display_name};if(hash)u.encrypted_password=hash;if(!owner(s,id)&&id!==uid())t.app_roles.find(x=>x.user_id===id).role=fields.role==='admin'?'admin':'teacher';return {ok:true};}throw fail('عملية غير معروفة.');});}
+// Keeps an account the original database has just confirmed, so later sign-ins work offline.
+async function linkPreviousAccount(email,password){
+ const found=await verifyPreviousAccount(email,password);if(!found)return null;
+ const encrypted_password=await bcrypt.hash(password,12),username=normalizeUsername(found.profile.username),{display_name}=found.profile;
+ return stateOperation(true,s=>{
+  const t=s.tables,existing=t.user_profiles.find(p=>normalizeUsername(p.username)===username),id=existing?.user_id||found.id;
+  const user=s.users.find(u=>u.id===id),details={encrypted_password,previous_account:true};
+  if(user)Object.assign(user,details);
+  else s.users.push({id,email:usernameLoginEmail(username),created_at:found.profile.created_at,raw_user_meta_data:{username,display_name},...details});
+  if(!existing)t.user_profiles.push({user_id:id,username,display_name,avatar_path:urls.has(key('team-avatars',found.profile.avatar_path))?found.profile.avatar_path:'',created_at:found.profile.created_at});
+  t.app_roles=[...t.app_roles.filter(r=>r.user_id!==id),{user_id:id,role:found.role}];
+  if(found.isOwner&&!owner(s,id))t.site_owners.push({user_id:id});
+  return s.users.find(u=>u.id===id);
+ });
+}
 const auth={
- async signInWithPassword({email,password}){try{const user=await stateOperation(false,s=>s.users.find(u=>String(u.email).toLowerCase()===String(email).toLowerCase()||s.tables.user_profiles.some(p=>p.user_id===u.id&&normalizeUsername(p.username)+'@accounts.kaada.invalid'===email)));if(!user?.encrypted_password||!await bcrypt.compare(password,user.encrypted_password.replace(/^\$2y\$/,'$2b$')))throw Error('اسم المستخدم أو كلمة المرور غير صحيحة.');sessionStorage.setItem(SESSION,user.id);return {data:{user:cleanUser(user),session:await notify('SIGNED_IN')},error:null};}catch(error){return {data:{user:null,session:null},error};}},
+ async signInWithPassword({email,password}){try{let user=await stateOperation(false,s=>s.users.find(u=>String(u.email).toLowerCase()===String(email).toLowerCase()||s.tables.user_profiles.some(p=>p.user_id===u.id&&normalizeUsername(p.username)+'@accounts.kaada.invalid'===email)));if(!user?.encrypted_password||!await bcrypt.compare(password,user.encrypted_password.replace(/^\$2y\$/,'$2b$')))user=user?.previous_account?null:await linkPreviousAccount(email,password);if(!user)throw Error('اسم المستخدم أو كلمة المرور غير صحيحة.');sessionStorage.setItem(SESSION,user.id);return {data:{user:cleanUser(user),session:await notify('SIGNED_IN')},error:null};}catch(error){return {data:{user:null,session:null},error};}},
  async getSession(){return {data:{session:await stateOperation(false,session)},error:null};},
  async getUser(){return {data:{user:(await stateOperation(false,session))?.user||null},error:null};},
  async refreshSession(){return auth.getSession();},
