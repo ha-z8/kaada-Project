@@ -48,6 +48,7 @@ import {librarySelectionCount,selectedLibraryIds} from './lib/libraryManagement.
 import {subjectCurriculum,curriculumStats,splitBilingualDescription,joinBilingualDescription,isLegacyExtractiveDescription} from './lib/subjectDescription.js';
 import {readDeviceProgress,writeDeviceProgress} from './lib/deviceProgress.js';
 import {DEFAULT_SITE_SETTINGS,loadSiteSettings,isCurrentSiteOwner} from './lib/siteSettings.js';
+import {activateStaffAccounts} from './lib/staffActivation.js';
 import {getMyProfile,normalizeUsername,usernameLoginEmail} from './lib/accounts.js';
 import {teamAvatarPublicUrl} from './lib/teamAvatars.js';
 
@@ -88,11 +89,15 @@ function AuthScreen({onBack,site}){
   const [busy,setBusy]=useState(false);
   const [showPassword,setShowPassword]=useState(false);
   const [message,setMessage]=useState('');
+  const [code,setCode]=useState('');
+  const [activation,setActivation]=useState({ask:false,required:false});
+  useEffect(()=>{let live=true;Promise.all([localDb.staffActivated(),localDb.hasAccounts()]).then(([done,has])=>{if(live)setActivation({ask:!done,required:!has});}).catch(()=>{});return()=>{live=false;};},[]);
   useNotice(message,'error');
   const submit=async e=>{
     e.preventDefault();setBusy(true);setMessage('');
     try{
       const email=usernameLoginEmail(normalizeUsername(username));
+      if(activation.ask&&code.trim()){await activateStaffAccounts(code);setCode('');setActivation({ask:false,required:false});}
       const {data,error}=await localDb.auth.signInWithPassword({email,password});
       if(error)throw error;
       const staffRole=await api.loadMyRole(data?.user?.id);
@@ -122,6 +127,9 @@ function AuthScreen({onBack,site}){
       <button type="button" onClick={()=>setShowPassword(x=>!x)}
        aria-label={showPassword?'إخفاء كلمة المرور':'إظهار كلمة المرور'}>{showPassword?<EyeOff size={17}/>:<Eye size={17}/>}</button>
      </div></label>
+     {activation.ask&&<label>رمز التفعيل (مرة واحدة على هذا الجهاز){!activation.required&&' — اختياري'}<input type="text" required={activation.required}
+      autoComplete="off" autoCapitalize="characters" spellCheck={false} dir="ltr" placeholder="XXXXX-XXXXX-XXXXX-XXXXX"
+      value={code} onChange={e=>setCode(e.target.value)}/></label>}
 
      <button className="primary-btn wide" disabled={busy}>{busy&&<HsaLoader size={17}/>}<ShieldCheck size={17}/> دخول الموظفين</button>
     </form>

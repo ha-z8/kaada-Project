@@ -7,7 +7,7 @@
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0",
-    "test": "node --test tests/browser-local.test.mjs tests/chapterQuiz.test.mjs tests/deviceStudy.test.mjs tests/arabicPronunciation.test.mjs tests/previousAccounts.test.mjs",
+    "test": "node --test tests/browser-local.test.mjs tests/chapterQuiz.test.mjs tests/deviceStudy.test.mjs tests/arabicPronunciation.test.mjs tests/staffActivation.test.mjs",
     "export:local": "node migration/export-browser.cjs",
     "test:browser": "node tests/browser-local-smoke.mjs"
   },
