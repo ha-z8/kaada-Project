@@ -23,10 +23,12 @@ try{
    const input=page.getByLabel('رقم الصفحة');await input.fill(String(pageNo));await input.press('Enter');
    const span=page.locator('.textLayer span').filter({hasText:text}).first();await span.waitFor({timeout:10000});
    await span.evaluate(e=>{const r=document.createRange();r.selectNodeContents(e);const s=getSelection();s.removeAllRanges();s.addRange(r);document.dispatchEvent(new Event('selectionchange'));});
+   if(phone)await page.getByRole('button',{name:'أدوات المحدد'}).click();
    await page.locator('.document-annotation-tools select').first().selectOption({label:category});await page.getByRole('button',{name:'حفظ التحديد',exact:true}).click();
   };
   await mark(7,'fundamentally based on quantitative','غير مفهوم');await mark(6,'Charles Babbage','مهم');
-  await page.getByRole('group',{name:'لوحة الأدوات'}).getByRole('button',{name:'التحديدات',exact:true}).click();
+  if(phone)await page.locator('.studio-tool').filter({hasText:'التحديدات'}).click();
+  else await page.getByRole('group',{name:'لوحة الأدوات'}).getByRole('button',{name:'التحديدات',exact:true}).click();
   await page.getByRole('button',{name:'توليد اختبار',exact:true}).click();await exam.waitFor();
   await chip('غير مفهوم (1)').click();await fits();await shot('setup');
   await exam.getByRole('button',{name:'توليد اختبار',exact:true}).click();

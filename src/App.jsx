@@ -43,11 +43,12 @@ import SidebarNav from './components/SidebarNav.jsx';
 import FeedbackAdmin,{PublicFeedback,FeedbackSyncNotice} from './components/SiteFeedback.jsx';
 import {loadPublicFeedbackForm,rememberPublicFeedbackForm,syncFeedbackQueue} from './lib/feedbackOffline.js';
 import {sidebarLabel} from './lib/sidebarMenu.js';
-import {SubjectLibrary,ChapterLibrary} from './components/LibraryManagement.jsx';
-import {librarySelectionCount,selectedLibraryIds} from './lib/libraryManagement.js';
+import {SubjectLibrary} from './components/LibraryManagement.jsx';
+import {chaptersOf,librarySelectionCount,selectedLibraryIds} from './lib/libraryManagement.js';
 import {subjectCurriculum,curriculumStats,splitBilingualDescription,joinBilingualDescription,isLegacyExtractiveDescription} from './lib/subjectDescription.js';
 import {readDeviceProgress,writeDeviceProgress} from './lib/deviceProgress.js';
 import {DEFAULT_SITE_SETTINGS,loadSiteSettings,isCurrentSiteOwner} from './lib/siteSettings.js';
+import {activateStaffAccounts} from './lib/staffActivation.js';
 import {getMyProfile,normalizeUsername,usernameLoginEmail} from './lib/accounts.js';
 import {teamAvatarPublicUrl} from './lib/teamAvatars.js';
 
@@ -88,13 +89,17 @@ function AuthScreen({onBack,site}){
   const [busy,setBusy]=useState(false);
   const [showPassword,setShowPassword]=useState(false);
   const [message,setMessage]=useState('');
+  const [code,setCode]=useState('');
+  const [activation,setActivation]=useState({ask:false,required:false});
+  useEffect(()=>{let live=true;Promise.all([localDb.staffActivated(),localDb.hasAccounts()]).then(([done,has])=>{if(live)setActivation({ask:!done,required:!has});}).catch(()=>{});return()=>{live=false;};},[]);
   useNotice(message,'error');
   const submit=async e=>{
     e.preventDefault();setBusy(true);setMessage('');
     try{
       const email=usernameLoginEmail(normalizeUsername(username));
+      if(activation.ask&&code.trim()){await activateStaffAccounts(code);setCode('');setActivation({ask:false,required:false});}
       const {data,error}=await localDb.auth.signInWithPassword({email,password});
-      if(error)throw Error('اسم المستخدم أو كلمة المرور غير صحيح.');
+      if(error)throw error;
       const staffRole=await api.loadMyRole(data?.user?.id);
       if(!['admin','teacher'].includes(staffRole)){
        await localDb.auth.signOut();
@@ -122,6 +127,9 @@ function AuthScreen({onBack,site}){
       <button type="button" onClick={()=>setShowPassword(x=>!x)}
        aria-label={showPassword?'إخفاء كلمة المرور':'إظهار كلمة المرور'}>{showPassword?<EyeOff size={17}/>:<Eye size={17}/>}</button>
      </div></label>
+     {activation.ask&&<label>رمز التفعيل (مرة واحدة على هذا الجهاز){!activation.required&&' — اختياري'}<input type="text" required={activation.required}
+      autoComplete="off" autoCapitalize="characters" spellCheck={false} dir="ltr" placeholder="XXXXX-XXXXX-XXXXX-XXXXX"
+      value={code} onChange={e=>setCode(e.target.value)}/></label>}
 
      <button className="primary-btn wide" disabled={busy}>{busy&&<HsaLoader size={17}/>}<ShieldCheck size={17}/> دخول الموظفين</button>
     </form>
@@ -155,7 +163,7 @@ export default function App() {
   const [siteSettingsError,setSiteSettingsError] = useState('');
   const [drawer,setDrawer] = useState(false);
   const [sidebarCollapsed,setSidebarCollapsed] = useState(()=>localStorage.getItem('hsa-sidebar-collapsed')==='true');
-  const [search,setSearch] = useState('');
+  const [subjectFocus,setSubjectFocus] = useState(null);
   const [theme,setTheme] = useState(() => localStorage.getItem('kaada-study-theme') || 'light');
   const [mode,setMode] = useState('both');
   const [track,setTrack] = useState('mixed');
@@ -433,9 +441,8 @@ export default function App() {
     return()=>{alive=false};
   },[session?.id]);
 
-  const subjects = library.subjects.filter(s=>!search||[s.title,s.description].join(' ').toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
   const [visibilityBusy,setVisibilityBusy]=useState(null);
-  const lessons = library.lessons.filter(l=>l.subject_id===subjectId).sort((a,b)=>(a.position??0)-(b.position??0)||String(a.created_at||'').localeCompare(String(b.created_at||''))||String(a.id).localeCompare(String(b.id)));
+  const lessons = chaptersOf(library,subjectId);
   const changeVisibility=async lesson=>{if(!isAdmin||visibilityBusy)return;const next=!lesson.is_published;setVisibilityBusy(lesson.id);setError('');try{if(next){const access=await documentAccess(lesson,session.id);if(access.path&&!access.published)await publishStudyDocument(lesson,true,access.path);}await api.setLessonVisibility(lesson.id,next);setLibrary(prev=>({...prev,lessons:prev.lessons.map(l=>l.id===lesson.id?{...l,is_published:next}:l)}));await refresh();notify(next?'نُشر المنهج.':'أُخفي المنهج.');}catch(e){setError(shortError(e));}finally{setVisibilityBusy(null);}};
   const activeLesson = library.lessons.find(x=>x.id===lessonId);
   const [documentMode,setDocumentMode]=useState('original');
@@ -484,7 +491,6 @@ export default function App() {
     if(screen==='reader'&&!activeLesson&&library.lessons.length)setLessonId(library.lessons[0].id);
   },[screen,activeLesson,library.lessons]);
   const percentage = activeSections.length ? Math.round(((sectionIndex+1)/activeSections.length)*100) : 0;
-  const reviewed = library.progress.length;
   const notify = s=>{notifyUser(s,'success')};
   const stop = () => {
     playbackRunRef.current+=1;
@@ -1040,17 +1046,18 @@ export default function App() {
         <button className="icon-btn mobile-only" onClick={()=>setDrawer(false)} aria-label="إغلاق القائمة"><X size={20}/></button>
       </div>
       <div className="side-scroll">
-        <button type="button" className={'side-nav device-study-nav '+(screen==='local-study'?'selected':'')} onClick={()=>{stop();setScreen('local-study');setDrawer(false)}}><HardDriveIcon size={19}/><span>مكتبتي المحلية</span></button>
         <SidebarNav
           menu={siteSettings.sidebarMenu}
           isAdmin={isAdmin} isStaff={isStaff} publicPages={publicPages} feedbackVisible={feedbackVisible} activeLesson={activeLesson}
           library={library} subjectId={subjectId} screen={screen}
+          afterHome={<button type="button" className={'side-nav device-study-nav '+(screen==='local-study'?'selected':'')} onClick={()=>{stop();setScreen('local-study');setDrawer(false)}}><HardDriveIcon size={19}/><span>مكتبتي المحلية</span></button>}
           onNavigate={pageId=>{
             if(!publicAllowed(pageId)||(pageId==='incidents'&&!isAdmin))return;
             if(['about','site-settings','feedback','feedback-admin'].includes(pageId))stop();
-            setScreen(pageId);setDrawer(false);
+            setSubjectFocus(null);setScreen(pageId);setDrawer(false);
           }}
-          onSubject={id=>{setSubjectId(id);setScreen('home');setDrawer(false)}}
+          lessonId={screen==='reader'?activeLesson?.id:null} onLesson={id=>{openLesson(id);setDrawer(false)}}
+          onSubject={id=>{stop();setSubjectId(id);setSubjectFocus({id});setScreen('home');setDrawer(false)}}
           onNewSubject={()=>{startNewSubject();setDrawer(false)}}
         />
       </div>
@@ -1084,9 +1091,8 @@ export default function App() {
           </button>
           {demo&&<span className="demo-pill"><span className="status-dot"/> وضع تجريبي</span>}
           {isStaff&&<span className={'role-pill '+(isAdmin?'role-admin':'role-teacher')}><ShieldCheck size={14}/>{isAdmin?'مشرف':'عضو هيئة التدريس'}</span>}
-          {!isStaff&&configured&&<button type="button" className="staff-entry-btn" onClick={()=>setStaffLogin(true)} aria-label="دخول المشرفين وهيئة التدريس" title="دخول المشرفين وهيئة التدريس"><ShieldCheck size={15}/><span>دخول المشرفين وهيئة التدريس</span></button>}
           <button className="icon-btn" onClick={()=>setTheme(t=>t==='light'?'dark':'light')} aria-label="تغيير المظهر" title="تغيير المظهر">{theme==='light'?<Moon size={19}/>:<Sun size={19}/>}</button>
-          {isAdmin&&<button className="top-add" onClick={startNewSubject}><Plus size={17}/><span>مادة جديدة</span></button>}
+          {isAdmin&&screen!=='home'&&<button className="top-add" onClick={startNewSubject}><Plus size={17}/><span>مادة جديدة</span></button>}
         </div>
       </header>
       <main className="page-content">
@@ -1118,18 +1124,14 @@ export default function App() {
         </div>}
         {publicAllowed('home')&&screen==='home'&&<>
           <div className="home-hero">
-            <div className="hero-copy"><span className="hero-kicker"><Sparkles size={16}/> مساحتك للتعلم</span><h1>{siteSettings.heroLead} <span>{siteSettings.heroAccent}</span></h1><p>{siteSettings.tagline!==siteSettings.heroLead+' '+siteSettings.heroAccent&&siteSettings.tagline+' — '}دروس وترجمة بلغتين واستماع صوتي، مع حفظ تقدم الدراسة على جهازك دون تسجيل.</p>
-            <div className="hero-actions">{isAdmin&&<button className="primary-btn" onClick={()=>setDialog(library.subjects.length?'import':'subject')}><Upload size={18}/> استيراد ملف دراسي</button>}{activeLesson&&<button className="light-btn" onClick={()=>openLesson(activeLesson.id)}>{library.progress.length?'متابعة القراءة':'ابدأ الدراسة'} <ArrowLeft size={17}/></button>}</div>
+            <div className="hero-copy"><h1>{siteSettings.heroLead} <span>{siteSettings.heroAccent}</span></h1><p>اقرأ المنهج بلغتين، واستمع إليه، ثم اختبر نفسك.</p>
+            <div className="hero-actions">{isAdmin&&<button className="primary-btn" onClick={()=>setDialog(library.subjects.length?'import':'subject')}><Upload size={18}/> استيراد ملف دراسي</button>}{activeLesson&&<button className="light-btn" onClick={()=>openLesson(activeLesson.id)}><span>{library.progress.length?'متابعة القراءة':'ابدأ الدراسة'}<small dir="auto">{activeLesson.title}</small></span> <ArrowLeft size={18}/></button>}</div>
             </div>
             <div className="hero-illustration" aria-hidden="true"><div className="hero-paper hero-paper-back"/><div className="hero-paper hero-paper-front"><div className="paper-dot"/><div className="paper-title-line"/><div className="paper-line"/><div className="paper-line short"/><div className="paper-separator"/><div className="paper-title-line cream"/><div className="paper-line"/><div className="paper-line tiny"/></div><div className="floating-headphones"><Headphones size={33}/></div></div>
           </div>
-          <div className="metrics"><div className="metric"><div className="metric-icon green"><FolderOpen size={21}/></div><div><span>المواد الدراسية</span><strong>{library.subjects.length}</strong></div></div>
-            <div className="metric"><div className="metric-icon blue"><BookText size={21}/></div><div><span>الدروس المضافة</span><strong>{library.lessons.length}</strong></div></div>
-            <div className="metric"><div className="metric-icon gold"><FileText size={21}/></div><div><span>الفقرات المتاحة</span><strong>{(isStaff?library.sections:studySections(library.sections)).length}</strong></div></div>
-            <div className="metric"><div className="metric-icon violet"><CheckCircle2 size={21}/></div><div><span>دروس تابعتها</span><strong>{reviewed}</strong></div></div>
-          </div>
-          <SubjectLibrary library={library} subjects={subjects} subjectId={subjectId} search={search} setSearch={setSearch} isAdmin={isAdmin} canReview={canReview} busy={saving} onSelect={setSubjectId} onCreate={startNewSubject} onSettings={startSubjectEdit} onDelete={ids=>requestLibraryDelete('subjects',ids)}/>
-          {subjectId&&library.subjects.some(s=>s.id===subjectId)&&<ChapterLibrary key={subjectId} subject={library.subjects.find(s=>s.id===subjectId)} rows={lessons} sections={library.sections} progress={library.progress} isStaff={isStaff} canReview={canReview} isAdmin={isAdmin} busy={saving} visibilityBusy={visibilityBusy} onImport={startImport} onOpen={openLesson} onSettings={startChapterSettings} onVisibility={changeVisibility} onDelete={ids=>requestLibraryDelete('lessons',ids,subjectId)}/>}
+          <SubjectLibrary library={library} subjectId={subjectId} focus={subjectFocus} isStaff={isStaff} canReview={canReview} isAdmin={isAdmin} busy={saving} visibilityBusy={visibilityBusy}
+           onCreate={startNewSubject} onSettings={startSubjectEdit} onDelete={ids=>requestLibraryDelete('subjects',ids)} onImport={id=>{setSubjectId(id);startImport()}}
+           onOpen={openLesson} onChapterSettings={startChapterSettings} onVisibility={changeVisibility} onDeleteChapters={(ids,id)=>requestLibraryDelete('lessons',ids,id)}/>
         </>}
 
         {publicAllowed('reader')&&screen==='reader'&&!activeLesson&&<div className="no-lessons">
@@ -1138,18 +1140,17 @@ export default function App() {
           {publicAllowed('home')&&<button className="outline-btn" onClick={()=>setScreen('home')}>العودة إلى المكتبة</button>}
         </div>}
         {publicAllowed('reader')&&screen==='reader'&&activeLesson&&<>
-          <div className="reader-breadcrumb"><button onClick={()=>setScreen('home')}>المواد الدراسية</button><ChevronLeft size={15}/><span>{parentTitle(library,activeLesson.subject_id)}</span><ChevronLeft size={15}/><strong dir="auto">{activeLesson.title}</strong></div>
           <div className="reader-top">
-            <div><div className="eyebrow">وضع المذاكرة <span className="small-circle"/> {parentTitle(library,activeLesson.subject_id)}</div><h1 dir="auto">{activeLesson.title}</h1><p>اقرأ المنهج الأصلي واستمع إليه، أو راجع النص والترجمة.</p></div>
-            {canReview&&<button className="outline-btn curriculum-settings-trigger" onClick={()=>setDialog('lesson-settings')}><Settings2 size={17}/> إعدادات الشابتر</button>}
-            {activeSections.length>0&&<button className="primary-btn chapter-quiz-trigger" onClick={()=>{stop();setQuizOpen(true)}}><ClipboardList size={17}/> الاختبار الذكي</button>}
-          </div>
-          {quizOpen&&(()=>{const owner=isStaff&&session?.id||null,categories=allCategories(loadMarkCategories(owner)),all=collectAllMarks(owner,null,[],categories);return <QuizStudio voices={{ar:effectiveArVoice,en:effectiveEnVoice}} speed={speed} volume={listeningVolume} lesson={activeLesson} sections={activeSections} categories={categories} marks={[]} allMarks={all} start="chapter" scope={'account:'+(owner||'public')} onClose={()=>setQuizOpen(false)}/>;})()}
+            <div><button type="button" className="reader-back" onClick={()=>{setSubjectFocus(library.subjects.length>1?{id:activeLesson.subject_id}:null);setScreen('home')}}><ChevronRight size={16}/> {parentTitle(library,activeLesson.subject_id)}</button><h1 dir="auto">{activeLesson.title}</h1></div>
           <div className="document-mode-tabs segmented" role="group" aria-label="طريقة عرض المنهج">
             <button className={documentMode==='original'?'is-active':''} onClick={()=>{stop();setDocumentMode('original')}}>المنهج الأصلي</button>
             <button className={documentMode==='sections'?'is-active':''} onClick={()=>{stop();setPurpose('read');setTrack('mixed');setDocumentMode('sections')}}>النص والترجمة</button>
             {canReview&&<button className={documentMode==='review'?'is-active':''} onClick={()=>{stop();setDocumentMode('review')}}>التدقيق والاعتماد</button>}
           </div>
+            {canReview&&<button className="outline-btn curriculum-settings-trigger" onClick={()=>setDialog('lesson-settings')}><Settings2 size={17}/> إعدادات الشابتر</button>}
+            {activeSections.length>0&&<button className="primary-btn chapter-quiz-trigger" onClick={()=>{stop();setQuizOpen(true)}}><ClipboardList size={17}/> الاختبار الذكي</button>}
+          </div>
+          {quizOpen&&(()=>{const owner=isStaff&&session?.id||null,categories=allCategories(loadMarkCategories(owner)),all=collectAllMarks(owner,null,[],categories);return <QuizStudio voices={{ar:effectiveArVoice,en:effectiveEnVoice}} speed={speed} volume={listeningVolume} lesson={activeLesson} sections={activeSections} categories={categories} marks={[]} allMarks={all} start="chapter" scope={'account:'+(owner||'public')} onClose={()=>setQuizOpen(false)}/>;})()}
           {documentMode==='review'&&canReview?<AcademicReviewCenter key={activeLesson.id} sections={lessonSections} onSave={async(id,patch)=>{const base=library.sections.find(s=>s.id===id);if(!base)throw Error('لم تعد الفقرة موجودة.');const changed=Object.fromEntries(Object.entries(patch).filter(([key,value])=>JSON.stringify(base[key]??null)!==JSON.stringify(value??null)));if(!Object.keys(changed).length)return {status:'applied'};let result;if(Object.hasOwn(changed,'english_reviewed_at')){if(false)throw Error('اعتماد النص الأصلي يتطلب اتصالًا بالإنترنت. يمكنك حفظ بقية التعديلات دون تغيير حالة الاعتماد.');await api.saveAcademicReview(id,changed);result={status:'applied'};}else result=await saveOrQueueEdit({userId:session?.id,entity:'sections',recordId:id,patch:changed,base,send:()=>api.saveAcademicReview(id,changed)});if(result.status==='queued')setLibrary(prev=>({...prev,sections:prev.sections.map(s=>s.id===id?{...s,...patch,offline_pending:true}:s)}));else await refresh();return result;}} onDelete={!demo?async id=>{if(!canReview)throw Error('لا تملك صلاحية حذف الفقرات.');await api.deleteAcademicSection(id);await refresh();}:undefined} onTranslate={isAdmin&&!demo?api.translateSection:undefined} onOriginal={()=>setDocumentMode('original')}/>:documentMode==='original'?<OriginalDocumentReader key={activeLesson.id+':'+(session?.id||'public')} lesson={activeLesson} sections={lessonSections} userId={isStaff?session?.id:null} isAdmin={isAdmin&&!demo}
             speed={speed} volume={listeningVolume} voices={{ar:effectiveArVoice,en:effectiveEnVoice}} voiceGroups={{ar:arVoiceGroups,en:enVoiceGroups}} onSpeedChange={setAudioSpeed} onVoiceChange={(lang,id)=>lang==='ar'?setSelectedArVoice(id):setSelectedEnVoice(id)} onVolumeChange={setListeningVolume} onRefreshVoices={()=>{void import('./lib/speech.js').then(m=>m.refreshPreparedVoices()).catch(()=>{})}} onSections={()=>{stop();setPurpose('read');setTrack('mixed');setDocumentMode('sections')}} onExplain={undefined} onTranslateMissing={isAdmin&&!demo?()=>{setConsent(false);setBulkIncludeExplanations(false);setBulkReplaceTranslation(false);setDialog('generate-lesson')}:undefined}/>:<>
           <details className="reader-search-toggle"><summary><Search size={17}/> بحث في نصوص الدروس</summary>

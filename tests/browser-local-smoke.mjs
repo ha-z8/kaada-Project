@@ -27,7 +27,7 @@ try{
  await page.getByRole('button',{name:'التخزين المحلي'}).click();
  await page.getByRole('button',{name:'تصدير نسخة'}).waitFor();
  await page.getByRole('dialog',{name:'التخزين المحلي'}).getByRole('button',{name:'إغلاق',exact:true}).click();
- await page.getByRole('button',{name:'إضافة مادة',exact:true}).click();
+ await page.getByRole('button',{name:'مادة جديدة',exact:true}).click();
  await page.getByLabel('اسم المادة',{exact:true}).fill('Biology local test');
  await page.getByRole('button',{name:'إضافة المادة',exact:true}).click();
  await page.getByLabel('اختيار ملف دراسي').setInputFiles({name:'biology.txt',mimeType:'text/plain',buffer:Buffer.from('Cellular respiration converts glucose into energy. Photosynthesis uses sunlight to produce oxygen and sugar.\n\nAnimal cells contain mitochondria that generate energy. Plant cells contain chloroplasts that capture sunlight.')});

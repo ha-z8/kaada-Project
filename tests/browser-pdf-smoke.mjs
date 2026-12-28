@@ -27,7 +27,7 @@ try{
  await page.getByRole('button',{name:'التخزين المحلي'}).click();
  await page.getByRole('button',{name:'تصدير نسخة'}).waitFor();
  await page.getByRole('dialog',{name:'التخزين المحلي'}).getByRole('button',{name:'إغلاق',exact:true}).click();
- await page.getByRole('button',{name:'إضافة مادة',exact:true}).click();
+ await page.getByRole('button',{name:'مادة جديدة',exact:true}).click();
  await page.getByLabel('اسم المادة',{exact:true}).fill('Biology PDF test');
  await page.getByRole('button',{name:'إضافة المادة',exact:true}).click();
  const stream='BT /F1 14 Tf 60 710 Td (Cellular respiration converts glucose into energy.) Tj 0 -28 Td (Photosynthesis uses sunlight to produce oxygen and sugar.) Tj ET';
@@ -43,7 +43,7 @@ try{
  await text.evaluate(e=>{let range=document.createRange();range.selectNodeContents(e);let sel=window.getSelection();sel.removeAllRanges();sel.addRange(range);document.dispatchEvent(new Event('selectionchange'));});
  await page.getByRole('button',{name:'حفظ التحديد',exact:true}).click();
  await page.getByRole('group',{name:'لوحة الأدوات'}).getByRole('button',{name:'التحديدات',exact:true}).click();
- await page.getByRole('button',{name:/1 محفوظ/}).waitFor();
+ await page.getByRole('button',{name:'المحفوظة (1)',exact:true}).waitFor();
  await page.getByRole('button',{name:'إدارة التصنيفات',exact:true}).click();
  await page.getByPlaceholder('اسم تصنيف جديد').fill('PDF exam group');
  await page.getByRole('button',{name:'إضافة',exact:true}).click();

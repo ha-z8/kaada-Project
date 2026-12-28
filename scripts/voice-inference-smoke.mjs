@@ -24,6 +24,8 @@ const previewLabel='تجربة';
 const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview',
  '--host','127.0.0.1','--port','4174','--strictPort'],{stdio:'ignore'});
 let browser,context;
+// The voices sit in collapsed lists, as a visitor sees them.
+const openVoiceLists=async page=>{await page.locator('.storage-panel .voice-list').first().waitFor();for(const list of await page.locator('.storage-panel .voice-list>summary').all())await list.click();};
 try{
  let ready=false;
  for(let i=0;i<60;i++){
@@ -104,6 +106,7 @@ try{
  {
   // Exercise the actual preparation flow, including model download, OPFS writes and synthesis.
   await page.getByRole('button',{name:'التخزين المحلي'}).click();
+  await openVoiceLists(page);
   await page.locator('.hsa-local-voice-card').filter({has:page.getByText(voice.label,{exact:true})}).getByRole('button',{name:prepareLabel,exact:true}).click();
   await page.waitForFunction(id=>JSON.parse(localStorage.getItem('hsa-four-neural-voices-v1')||'{}')[id]===true,voice.id,{timeout:150000});
   const stored=await page.evaluate(async key=>{const root=await navigator.storage.getDirectory();const dir=await root.getDirectoryHandle('hsa-compat-voices-v1');const file=await (await dir.getFileHandle(key+'.onnx')).getFile();return file.size;},voice.modelKey);
@@ -125,6 +128,7 @@ try{
  {
   await page.reload({waitUntil:'domcontentloaded',timeout:35000});
   await page.getByRole('button',{name:'التخزين المحلي'}).click({timeout:25000});
+  await openVoiceLists(page);
   await page.locator('.hsa-local-voice-card').filter({has:page.getByText(voice.label,{exact:true})}).getByRole('button',{name:previewLabel,exact:true}).click();
   await page.waitForFunction(()=>window.__localPlayback.some(p=>p.ended&&p.state==='running'&&p.duration>0&&p.rms>.0001),{},{timeout:150000});
   await page.locator('.hsa-local-voice-card').filter({has:page.getByText(voice.label,{exact:true})}).getByRole('button',{name:previewLabel,exact:true}).waitFor({timeout:30000});

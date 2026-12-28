@@ -12,6 +12,7 @@ try{
  const dialog=page.getByRole('dialog',{name:'التخزين المحلي'});
  await dialog.waitFor({timeout:30000});
  const card=dialog.locator('.hsa-local-voice-card').filter({has:page.getByText(pack.label,{exact:true})});
+ await dialog.waitFor();for(const list of await dialog.locator('.voice-list>summary').all())await list.click();
  await card.getByRole('button',{name:'تنزيل الصوت',exact:true}).click();
  await card.getByRole('button',{name:'جاهز',exact:true}).waitFor({timeout:240000});
  const bytes=await page.evaluate(async key=>{const dir=await (await navigator.storage.getDirectory()).getDirectoryHandle('hsa-compat-voices-v1');return (await (await dir.getFileHandle(key+'.onnx')).getFile()).size;},pack.modelKey);
@@ -20,7 +21,7 @@ try{
  await page.evaluate(async()=>{await navigator.serviceWorker.ready;await new Promise(resolve=>navigator.serviceWorker.controller?resolve():navigator.serviceWorker.addEventListener('controllerchange',resolve,{once:true}))});
  await context.setOffline(true);await page.reload({waitUntil:'domcontentloaded'});
  await page.getByRole('button',{name:'التخزين المحلي',exact:true}).click();
- await dialog.waitFor({timeout:30000});await card.getByRole('button',{name:'تجربة',exact:true}).click();
+ await dialog.waitFor({timeout:30000});for(const list of await dialog.locator('.voice-list>summary').all())await list.click();await card.getByRole('button',{name:'تجربة',exact:true}).click();
  await page.waitForFunction(()=>window.__playback.some(p=>p.ended&&p.duration>0&&p.rms>.0001),{},{timeout:150000});
  console.log('PASS offline reload with real non-silent neural playback: '+pack.id);
 }finally{await browser.close();}

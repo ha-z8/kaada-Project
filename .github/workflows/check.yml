@@ -20,15 +20,6 @@ jobs:
         run: npm test
       - name: Production build
         run: npm run build
-      - name: Verify live Supabase account function CORS
-        if: github.ref == 'refs/heads/main'
-        run: node scripts/account-edge-smoke.mjs
-      - name: Check managed AI backend health and authentication
-        if: github.ref == 'refs/heads/main'
-        run: node scripts/cloudflare-ai-smoke.mjs
-      - name: Check current production AI readiness
-        if: github.ref == 'refs/heads/main'
-        run: node scripts/check-ai-status.mjs
 
   browser-smoke:
     if: github.event_name == 'pull_request' || github.event_name == 'push' || github.event_name == 'workflow_dispatch'

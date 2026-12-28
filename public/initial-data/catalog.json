@@ -1,5 +1,5 @@
 {
-  "version": "public-catalog-2026-12-27-v2",
+  "version": "public-catalog-2026-12-28-v3",
   "tables": {
     "subjects": [
       {
@@ -1555,7 +1555,7 @@
           "steps": [
             {
               "id": "signup",
-              "text": "تفتح المنصة مباشرة على صفحة الدراسة دون إنشاء حساب. اختر المادة والدرس، ويمكن للمشرفين وأعضاء التدريس فقط تسجيل الدخول من الزاوية المخصصة لذلك.",
+              "text": "تفتح المنصة مباشرة على المكتبة. اختر المادة والدرس وابدأ القراءة.",
               "title": "افتح الموقع وابدأ مباشرة"
             },
             {
@@ -1619,7 +1619,7 @@
             {
               "id": "progress",
               "icon": "check",
-              "text": "انتقل بين المقاطع باستخدام السابق والتالي؛ يحفظ جهازك آخر مقطع درستَه دون حساب.",
+              "text": "انتقل بين المقاطع باستخدام السابق والتالي؛ يحفظ جهازك آخر مقطع درستَه.",
               "title": "متابعة تقدمك"
             },
             {
@@ -1627,16 +1627,10 @@
               "icon": "sun",
               "text": "استخدم الوضع النهاري أو الليلي، وافتح الموقع من الكمبيوتر أو الجوال.",
               "title": "واجهة تناسبك"
-            },
-            {
-              "id": "account",
-              "icon": "user",
-              "text": "ابدأ المذاكرة مباشرة من أي جهاز دون تسجيل. صفحة «حسابي» مخصّصة للمشرفين وأعضاء التدريس.",
-              "title": "الدراسة بدون حساب"
             }
           ],
           "heroLead": "كل مادة،",
-          "homePage": "about",
+          "homePage": "home",
           "siteName": "HSA 4 Study",
           "shortName": "HSA",
           "teamEmpty": "لا توجد أسماء مضافة إلى فريق العمل حاليًا.",
@@ -1673,6 +1667,44 @@
           "sidebarMenu": {
             "groups": [
               {
+                "id": "primary",
+                "items": [
+                  {
+                    "id": "home",
+                    "label": "لوحة المذاكرة"
+                  },
+                  {
+                    "id": "reader",
+                    "label": "قارئ الدروس"
+                  }
+                ],
+                "title": "المذاكرة"
+              },
+              {
+                "id": "courses",
+                "items": [
+                  {
+                    "id": "subjects",
+                    "label": "المواد الدراسية"
+                  }
+                ],
+                "title": "المواد الدراسية"
+              },
+              {
+                "id": "more",
+                "items": [
+                  {
+                    "id": "feedback",
+                    "label": "تقييم المنصة"
+                  },
+                  {
+                    "id": "about",
+                    "label": "عن المنصة"
+                  }
+                ],
+                "title": "المنصة"
+              },
+              {
                 "id": "9b3e5bfe-bec6-4a55-ae4d-eee045c56140",
                 "items": [
                   {
@@ -1689,34 +1721,6 @@
                   }
                 ],
                 "title": "الإدارة"
-              },
-              {
-                "id": "primary",
-                "items": [
-                  {
-                    "id": "about",
-                    "label": "عن المنصة"
-                  },
-                  {
-                    "id": "home",
-                    "label": "لوحة المذاكرة"
-                  },
-                  {
-                    "id": "reader",
-                    "label": "قارئ الدروس"
-                  }
-                ],
-                "title": "المكتبة التعليمية المشتركة"
-              },
-              {
-                "id": "courses",
-                "items": [
-                  {
-                    "id": "subjects",
-                    "label": "المواد الدراسية"
-                  }
-                ],
-                "title": "المواد الدراسية"
               }
             ]
           },
@@ -1725,9 +1729,9 @@
           "missionTitle": "ليش تستخدم HSA 4 Study؟",
           "sampleArabic": "في عام 1941، أجرى فريق من العلماء عُرف باسم «سيرك بلاكيت»، تيمّنًا بقائدهم بلاكيت،",
           "sectionOrder": [
+            "features",
             "team",
             "mission",
-            "features",
             "steps",
             "sample",
             "notes"
@@ -1737,7 +1741,12 @@
           "missionKicker": "فكرة المنصة",
           "sampleEnglish": "In 1941, a team of scientists known as the \"Blackett Circus,\" named after their leader,",
           "featuresKicker": "أدوات المذاكرة",
-          "hiddenSections": [],
+          "hiddenSections": [
+            "mission",
+            "steps",
+            "sample",
+            "notes"
+          ],
           "sampleSubtitle": "كل مقطع بالإنجليزية ثم ترجمته العربية",
           "heroVisualLabel": "قراءة مترابطة",
           "sampleArabicLabel": "2 · العربية",

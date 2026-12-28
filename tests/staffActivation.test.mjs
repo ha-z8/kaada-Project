@@ -1,0 +1,34 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import 'fake-indexeddb/auto';
+import bcrypt from 'bcryptjs';
+const store=()=>{const m=new Map();return {get length(){return m.size},key:i=>[...m.keys()][i],getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k)};};
+globalThis.sessionStorage=store();globalThis.localStorage=store();
+const {localDb:db}=await import('../src/lib/localDb.js');
+const {encryptBackup}=await import('../src/lib/browserBackup.js');
+const {activateStaffAccounts}=await import('../src/lib/staffActivation.js');
+const CODE='ABCDEFGHJKMNPQRSTUVW',hash=bcrypt.hashSync('Original-pass-1',4).replace('$2b$','$2a$');
+const people=[['id-owner','owner1','admin'],['id-teach','teach1','teacher']];
+const sealed=await encryptBackup({users:people.map(([id,n])=>({id,email:n+'@accounts.kaada.invalid',encrypted_password:hash,raw_user_meta_data:{username:n},created_at:'2026-11-22'})),user_profiles:people.map(([id,n])=>({user_id:id,username:n,display_name:n,avatar_path:id==='id-owner'?'staff/x.webp':'',created_at:'2026-11-22'})),app_roles:people.map(([user_id,,role])=>({user_id,role})),site_owners:[{user_id:'id-owner'}],avatars:[{path:'staff/x.webp',data:btoa('picture')}]},CODE);
+let online=true;globalThis.fetch=async()=>{if(!online)throw TypeError('Failed to fetch');return {ok:true,text:async()=>sealed};};
+const login=(name,password='Original-pass-1')=>db.auth.signInWithPassword({email:name+'@accounts.kaada.invalid',password});
+test('the code opens the original accounts once, keeping a same-named local account and its id',async()=>{
+ await db.ready();await db.setupOwner({username:'owner1',display_name:'Local',password:'Local-only-123'});
+ const local=(await login('owner1','Local-only-123')).data.user.id;await db.auth.signOut();
+ await assert.rejects(activateStaffAccounts('short'),/20/);
+ await assert.rejects(activateStaffAccounts('ZZZZZ-ZZZZZ-ZZZZZ-ZZZZZ'),/غير صحيح/);
+ online=false;await assert.rejects(activateStaffAccounts(CODE),/اتصل بالإنترنت/);online=true;
+ assert.equal(await db.staffActivated(),false);
+ await activateStaffAccounts('abcde-fghjk-mnpqr-stuvw');online=false;
+ assert.equal(await db.staffActivated(),true);
+ const signed=await login('owner1');assert.ifError(signed.error);assert.equal(signed.data.user.id,local);
+ assert.equal((await db.rpc('is_site_owner')).data,true);
+ const {state}=await db.snapshot();assert.equal(state.users.length,2);assert.equal(state.tables.site_owners.length,1);
+ assert.ok(db.assetUrl('team-avatars','staff/x.webp'));await db.auth.signOut();
+ assert.ok((await login('teach1','wrong-pass-1')).error);assert.ifError((await login('teach1')).error);assert.equal(await db.canBackup(),false);
+});
+test('the published account file shows no names or password hashes',async()=>{
+ const text=await readFile(new URL('../public/initial-data/staff-accounts.json',import.meta.url),'utf8');
+ assert.deepEqual(Object.keys(JSON.parse(text)),['format','salt','iv','ciphertext']);assert.doesNotMatch(text,/\$2[aby]\$|accounts\.kaada/);
+});
