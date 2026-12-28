@@ -43,8 +43,8 @@ import SidebarNav from './components/SidebarNav.jsx';
 import FeedbackAdmin,{PublicFeedback,FeedbackSyncNotice} from './components/SiteFeedback.jsx';
 import {loadPublicFeedbackForm,rememberPublicFeedbackForm,syncFeedbackQueue} from './lib/feedbackOffline.js';
 import {sidebarLabel} from './lib/sidebarMenu.js';
-import {SubjectLibrary,ChapterLibrary} from './components/LibraryManagement.jsx';
-import {librarySelectionCount,selectedLibraryIds} from './lib/libraryManagement.js';
+import {SubjectLibrary} from './components/LibraryManagement.jsx';
+import {chaptersOf,librarySelectionCount,selectedLibraryIds} from './lib/libraryManagement.js';
 import {subjectCurriculum,curriculumStats,splitBilingualDescription,joinBilingualDescription,isLegacyExtractiveDescription} from './lib/subjectDescription.js';
 import {readDeviceProgress,writeDeviceProgress} from './lib/deviceProgress.js';
 import {DEFAULT_SITE_SETTINGS,loadSiteSettings,isCurrentSiteOwner} from './lib/siteSettings.js';
@@ -163,7 +163,7 @@ export default function App() {
   const [siteSettingsError,setSiteSettingsError] = useState('');
   const [drawer,setDrawer] = useState(false);
   const [sidebarCollapsed,setSidebarCollapsed] = useState(()=>localStorage.getItem('hsa-sidebar-collapsed')==='true');
-  const [search,setSearch] = useState('');
+  const [subjectFocus,setSubjectFocus] = useState(null);
   const [theme,setTheme] = useState(() => localStorage.getItem('kaada-study-theme') || 'light');
   const [mode,setMode] = useState('both');
   const [track,setTrack] = useState('mixed');
@@ -441,9 +441,8 @@ export default function App() {
     return()=>{alive=false};
   },[session?.id]);
 
-  const subjects = library.subjects.filter(s=>!search||[s.title,s.description].join(' ').toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
   const [visibilityBusy,setVisibilityBusy]=useState(null);
-  const lessons = library.lessons.filter(l=>l.subject_id===subjectId).sort((a,b)=>(a.position??0)-(b.position??0)||String(a.created_at||'').localeCompare(String(b.created_at||''))||String(a.id).localeCompare(String(b.id)));
+  const lessons = chaptersOf(library,subjectId);
   const changeVisibility=async lesson=>{if(!isAdmin||visibilityBusy)return;const next=!lesson.is_published;setVisibilityBusy(lesson.id);setError('');try{if(next){const access=await documentAccess(lesson,session.id);if(access.path&&!access.published)await publishStudyDocument(lesson,true,access.path);}await api.setLessonVisibility(lesson.id,next);setLibrary(prev=>({...prev,lessons:prev.lessons.map(l=>l.id===lesson.id?{...l,is_published:next}:l)}));await refresh();notify(next?'نُشر المنهج.':'أُخفي المنهج.');}catch(e){setError(shortError(e));}finally{setVisibilityBusy(null);}};
   const activeLesson = library.lessons.find(x=>x.id===lessonId);
   const [documentMode,setDocumentMode]=useState('original');
@@ -1055,9 +1054,10 @@ export default function App() {
           onNavigate={pageId=>{
             if(!publicAllowed(pageId)||(pageId==='incidents'&&!isAdmin))return;
             if(['about','site-settings','feedback','feedback-admin'].includes(pageId))stop();
-            setScreen(pageId);setDrawer(false);
+            setSubjectFocus(null);setScreen(pageId);setDrawer(false);
           }}
-          onSubject={id=>{setSubjectId(id);setScreen('home');setDrawer(false)}}
+          lessonId={screen==='reader'?activeLesson?.id:null} onLesson={id=>{openLesson(id);setDrawer(false)}}
+          onSubject={id=>{stop();setSubjectId(id);setSubjectFocus({id});setScreen('home');setDrawer(false)}}
           onNewSubject={()=>{startNewSubject();setDrawer(false)}}
         />
       </div>
@@ -1092,7 +1092,7 @@ export default function App() {
           {demo&&<span className="demo-pill"><span className="status-dot"/> وضع تجريبي</span>}
           {isStaff&&<span className={'role-pill '+(isAdmin?'role-admin':'role-teacher')}><ShieldCheck size={14}/>{isAdmin?'مشرف':'عضو هيئة التدريس'}</span>}
           <button className="icon-btn" onClick={()=>setTheme(t=>t==='light'?'dark':'light')} aria-label="تغيير المظهر" title="تغيير المظهر">{theme==='light'?<Moon size={19}/>:<Sun size={19}/>}</button>
-          {isAdmin&&<button className="top-add" onClick={startNewSubject}><Plus size={17}/><span>مادة جديدة</span></button>}
+          {isAdmin&&screen!=='home'&&<button className="top-add" onClick={startNewSubject}><Plus size={17}/><span>مادة جديدة</span></button>}
         </div>
       </header>
       <main className="page-content">
@@ -1129,8 +1129,9 @@ export default function App() {
             </div>
             <div className="hero-illustration" aria-hidden="true"><div className="hero-paper hero-paper-back"/><div className="hero-paper hero-paper-front"><div className="paper-dot"/><div className="paper-title-line"/><div className="paper-line"/><div className="paper-line short"/><div className="paper-separator"/><div className="paper-title-line cream"/><div className="paper-line"/><div className="paper-line tiny"/></div><div className="floating-headphones"><Headphones size={33}/></div></div>
           </div>
-          {(isStaff||library.subjects.length>1)&&<SubjectLibrary library={library} subjects={subjects} subjectId={subjectId} search={search} setSearch={setSearch} isAdmin={isAdmin} canReview={canReview} busy={saving} onSelect={setSubjectId} onCreate={startNewSubject} onSettings={startSubjectEdit} onDelete={ids=>requestLibraryDelete('subjects',ids)}/>}
-          {subjectId&&library.subjects.some(s=>s.id===subjectId)&&<ChapterLibrary key={subjectId} single={!isStaff&&library.subjects.length===1} subject={library.subjects.find(s=>s.id===subjectId)} rows={lessons} sections={library.sections} progress={library.progress} isStaff={isStaff} canReview={canReview} isAdmin={isAdmin} busy={saving} visibilityBusy={visibilityBusy} onImport={startImport} onOpen={openLesson} onSettings={startChapterSettings} onVisibility={changeVisibility} onDelete={ids=>requestLibraryDelete('lessons',ids,subjectId)}/>}
+          <SubjectLibrary library={library} subjectId={subjectId} focus={subjectFocus} isStaff={isStaff} canReview={canReview} isAdmin={isAdmin} busy={saving} visibilityBusy={visibilityBusy}
+           onCreate={startNewSubject} onSettings={startSubjectEdit} onDelete={ids=>requestLibraryDelete('subjects',ids)} onImport={id=>{setSubjectId(id);startImport()}}
+           onOpen={openLesson} onChapterSettings={startChapterSettings} onVisibility={changeVisibility} onDeleteChapters={(ids,id)=>requestLibraryDelete('lessons',ids,id)}/>
         </>}
 
         {publicAllowed('reader')&&screen==='reader'&&!activeLesson&&<div className="no-lessons">
@@ -1140,16 +1141,16 @@ export default function App() {
         </div>}
         {publicAllowed('reader')&&screen==='reader'&&activeLesson&&<>
           <div className="reader-top">
-            <div><button type="button" className="reader-back" onClick={()=>setScreen('home')}><ChevronRight size={16}/> {parentTitle(library,activeLesson.subject_id)}</button><h1 dir="auto">{activeLesson.title}</h1></div>
-            {canReview&&<button className="outline-btn curriculum-settings-trigger" onClick={()=>setDialog('lesson-settings')}><Settings2 size={17}/> إعدادات الشابتر</button>}
-            {activeSections.length>0&&<button className="primary-btn chapter-quiz-trigger" onClick={()=>{stop();setQuizOpen(true)}}><ClipboardList size={17}/> الاختبار الذكي</button>}
-          </div>
-          {quizOpen&&(()=>{const owner=isStaff&&session?.id||null,categories=allCategories(loadMarkCategories(owner)),all=collectAllMarks(owner,null,[],categories);return <QuizStudio voices={{ar:effectiveArVoice,en:effectiveEnVoice}} speed={speed} volume={listeningVolume} lesson={activeLesson} sections={activeSections} categories={categories} marks={[]} allMarks={all} start="chapter" scope={'account:'+(owner||'public')} onClose={()=>setQuizOpen(false)}/>;})()}
+            <div><button type="button" className="reader-back" onClick={()=>{setSubjectFocus(library.subjects.length>1?{id:activeLesson.subject_id}:null);setScreen('home')}}><ChevronRight size={16}/> {parentTitle(library,activeLesson.subject_id)}</button><h1 dir="auto">{activeLesson.title}</h1></div>
           <div className="document-mode-tabs segmented" role="group" aria-label="طريقة عرض المنهج">
             <button className={documentMode==='original'?'is-active':''} onClick={()=>{stop();setDocumentMode('original')}}>المنهج الأصلي</button>
             <button className={documentMode==='sections'?'is-active':''} onClick={()=>{stop();setPurpose('read');setTrack('mixed');setDocumentMode('sections')}}>النص والترجمة</button>
             {canReview&&<button className={documentMode==='review'?'is-active':''} onClick={()=>{stop();setDocumentMode('review')}}>التدقيق والاعتماد</button>}
           </div>
+            {canReview&&<button className="outline-btn curriculum-settings-trigger" onClick={()=>setDialog('lesson-settings')}><Settings2 size={17}/> إعدادات الشابتر</button>}
+            {activeSections.length>0&&<button className="primary-btn chapter-quiz-trigger" onClick={()=>{stop();setQuizOpen(true)}}><ClipboardList size={17}/> الاختبار الذكي</button>}
+          </div>
+          {quizOpen&&(()=>{const owner=isStaff&&session?.id||null,categories=allCategories(loadMarkCategories(owner)),all=collectAllMarks(owner,null,[],categories);return <QuizStudio voices={{ar:effectiveArVoice,en:effectiveEnVoice}} speed={speed} volume={listeningVolume} lesson={activeLesson} sections={activeSections} categories={categories} marks={[]} allMarks={all} start="chapter" scope={'account:'+(owner||'public')} onClose={()=>setQuizOpen(false)}/>;})()}
           {documentMode==='review'&&canReview?<AcademicReviewCenter key={activeLesson.id} sections={lessonSections} onSave={async(id,patch)=>{const base=library.sections.find(s=>s.id===id);if(!base)throw Error('لم تعد الفقرة موجودة.');const changed=Object.fromEntries(Object.entries(patch).filter(([key,value])=>JSON.stringify(base[key]??null)!==JSON.stringify(value??null)));if(!Object.keys(changed).length)return {status:'applied'};let result;if(Object.hasOwn(changed,'english_reviewed_at')){if(false)throw Error('اعتماد النص الأصلي يتطلب اتصالًا بالإنترنت. يمكنك حفظ بقية التعديلات دون تغيير حالة الاعتماد.');await api.saveAcademicReview(id,changed);result={status:'applied'};}else result=await saveOrQueueEdit({userId:session?.id,entity:'sections',recordId:id,patch:changed,base,send:()=>api.saveAcademicReview(id,changed)});if(result.status==='queued')setLibrary(prev=>({...prev,sections:prev.sections.map(s=>s.id===id?{...s,...patch,offline_pending:true}:s)}));else await refresh();return result;}} onDelete={!demo?async id=>{if(!canReview)throw Error('لا تملك صلاحية حذف الفقرات.');await api.deleteAcademicSection(id);await refresh();}:undefined} onTranslate={isAdmin&&!demo?api.translateSection:undefined} onOriginal={()=>setDocumentMode('original')}/>:documentMode==='original'?<OriginalDocumentReader key={activeLesson.id+':'+(session?.id||'public')} lesson={activeLesson} sections={lessonSections} userId={isStaff?session?.id:null} isAdmin={isAdmin&&!demo}
             speed={speed} volume={listeningVolume} voices={{ar:effectiveArVoice,en:effectiveEnVoice}} voiceGroups={{ar:arVoiceGroups,en:enVoiceGroups}} onSpeedChange={setAudioSpeed} onVoiceChange={(lang,id)=>lang==='ar'?setSelectedArVoice(id):setSelectedEnVoice(id)} onVolumeChange={setListeningVolume} onRefreshVoices={()=>{void import('./lib/speech.js').then(m=>m.refreshPreparedVoices()).catch(()=>{})}} onSections={()=>{stop();setPurpose('read');setTrack('mixed');setDocumentMode('sections')}} onExplain={undefined} onTranslateMissing={isAdmin&&!demo?()=>{setConsent(false);setBulkIncludeExplanations(false);setBulkReplaceTranslation(false);setDialog('generate-lesson')}:undefined}/>:<>
           <details className="reader-search-toggle"><summary><Search size={17}/> بحث في نصوص الدروس</summary>

@@ -1,5 +1,5 @@
 import {useState,useEffect,useRef} from 'react';
-import {Download,Play,Square,CheckCircle2} from 'lucide-react';
+import {Download,Headphones,Play,Square,CheckCircle2} from 'lucide-react';
 import {OFFLINE_VOICE_PACKS,OFFLINE_VOICE_EVENT} from '../lib/voiceManifest.js';
 import {prepareIndependentVoice,readPreparedVoiceFlags,refreshPreparedVoices,PREPARED_VOICE_EVENT,speakAdaptiveParts,unlockSpeechAudio,voiceTestText} from '../lib/speech.js';
 import {notifyUser} from '../lib/notifications.js';
@@ -18,7 +18,7 @@ export default function VoiceCompatibilitySetup({languages=['ar','en'],onPrepare
  const prepareStudio=async()=>{await prepare(studio.slice(0,1));const flags=readPreparedVoiceFlags();for(const lang of languages){const pick=studio.find(p=>p.lang===lang&&flags[p.id]);if(pick)onPrepared?.(lang,pick.id);}};
  const card=(p,action)=><section key={p.id} className="hsa-local-voice-card"><div className="hsa-local-header"><span className="hsa-local-avatar">{p.label[0]}</span><span><strong dir="auto">{p.label}</strong><small>{p.accent} · {p.gender==='female'?'نسائي':'رجالي'}</small><small>{ready[p.id]?'مجهّز على الجهاز':'غير محمّل'}</small></span></div>{action}<button type="button" className="outline-btn" disabled={!ready[p.id]||!!busy||!!playing&&playing!==p.id} onClick={()=>preview(p)}>{playing===p.id?<Square size={15}/>:<Play size={15}/>} {playing===p.id?'إيقاف':'تجربة'}</button></section>;
  return <div className="compat-voice-setup">
-  <div className="hsa-local-header"><div><strong>أصوات بجودة عالية</strong><small>نطق أوضح، نحو 400 ميجابايت. الأنسب للكمبيوتر.</small></div></div>
+  <div className="hsa-local-header"><span className="hsa-local-avatar"><Headphones size={17}/></span><span><strong>أصوات بجودة عالية</strong><small>نطق أوضح، نحو 400 ميجابايت. الأنسب للكمبيوتر.</small></span></div>
   <button type="button" className="primary-btn" disabled={!!busy||!!playing||!online||studioReady} onClick={prepareStudio}>{studioBusy?<HsaLoader size={16}/>:studioReady?<CheckCircle2 size={16}/>:<Download size={16}/>} {studioBusy?'جاري التجهيز '+(progress?progress+'%':''):studioReady?'الأصوات العالية جاهزة':'تنزيل الأصوات العالية'}</button>
   <details className="voice-list"><summary>تجربة الأصوات العالية ({studio.length})</summary><div className="voice-new-grid">{studio.map(p=>card(p))}</div></details>
   <details className="voice-list"><summary>أصوات خفيفة للجوال ({light.length})</summary><small>نحو 65 ميجابايت لكل صوت، بالإضافة للمحرك.</small>

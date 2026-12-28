@@ -22,7 +22,7 @@ try{
  await page.getByRole('button',{name:'قارئ الدروس',exact:true}).click();
  await page.locator('.document-sheet canvas').waitFor({timeout:30000});
  await page.getByRole('spinbutton',{name:'رقم الصفحة'}).fill('3');
- await page.getByRole('button',{name:'انتقال',exact:true}).click();
+ await page.getByRole('spinbutton',{name:'رقم الصفحة'}).press('Enter');
  await page.locator('.textLayer span').first().waitFor({timeout:30000});
  await page.getByRole('button',{name:'النص والترجمة',exact:true}).click();
  await page.getByText('الفصل 1',{exact:true}).first().waitFor();await page.getByText('المقطع 1 من 88',{exact:true}).first().waitFor();
@@ -38,7 +38,7 @@ try{
  await page.getByRole('button',{name:'قارئ الدروس',exact:true}).click();
  await page.locator('.document-sheet canvas').waitFor({timeout:30000});
  await page.getByRole('spinbutton',{name:'رقم الصفحة'}).fill('3');
- await page.getByRole('button',{name:'انتقال',exact:true}).click();
+ await page.getByRole('spinbutton',{name:'رقم الصفحة'}).press('Enter');
  await page.locator('.textLayer span').first().waitFor({timeout:30000});
  assert.equal(errors.length,0,errors.join('\n'));console.log('Verified original team/photos, feedback, 105 sections / 105 translations, original PDF and offline reload.');
 }finally{await browser.close();}
