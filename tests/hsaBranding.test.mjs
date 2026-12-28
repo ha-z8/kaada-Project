@@ -11,7 +11,8 @@ test('official HSA 4 Study name and icon appear in HTML metadata',()=>{
   const html=read('index.html');
   assert.match(html,/<title>HSA 4 Study\s*\|/);
   assert.match(html,/name="apple-mobile-web-app-title" content="HSA 4 Study"/);
-  assert.match(html,/rel="icon"[^>]*href="\/favicon\.svg/);
+  assert.match(html,/rel="icon"[^>]*href="\/favicon-tab\.svg/);
+  for(const [,path] of html.matchAll(/<link rel="(?:icon|apple-touch-icon)"[^>]*href="([^"]+)"/g))assert.ok(existsSync(new URL('../public'+path,import.meta.url)),path);
   assert.match(html,/rel="manifest" href="\/manifest\.webmanifest"/);
   assert.doesNotMatch(html,/KAADA (?:Pro|Study)/);
 });
