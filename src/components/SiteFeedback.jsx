@@ -73,22 +73,20 @@ export function PublicFeedback({form,onRefresh,onBack}){
  </section>;
  return <section className="survey-page" dir="rtl" aria-labelledby="survey-title">
   <header className="survey-hero">
-   <div className="survey-hero-copy"><span className="survey-overline"><span/> تجربة المستخدم</span><span className="survey-brand" dir="ltr">HSA <span>4 Study</span></span><h1 id="survey-title">{form.title}</h1><p>{form.description||'نقدّر رأيك ونسعى إلى تطوير تجربتك التعليمية.'}</p><div className="survey-hero-meta"><span><ClipboardList size={16}/> {countAr(total,'سؤال واحد','سؤالان','أسئلة','سؤالًا')}</span><span><ShieldCheck size={16}/> دون طلب معلومات شخصية</span></div></div>
+   <div className="survey-hero-copy"><h1 id="survey-title">{form.title}</h1><p>{form.description||'نقدّر رأيك ونسعى إلى تطوير تجربتك التعليمية.'}</p></div>
    <SurveyArtwork/>
   </header>
-  <div className="survey-progress-panel">
+  {total>3&&<div className="survey-progress-panel">
    <div className="survey-progress-top"><div><strong>تقدّمك في التقييم</strong><span>{completed} من {total} أسئلة مكتملة</span></div><b dir="ltr">{percent}%</b></div>
    <div className="survey-progress-track" role="progressbar" aria-label="اكتمال التقييم" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}><span style={{width:percent+'%'}}/></div>
-   <div className="survey-progress-bottom"><span>{allRated?'أصبح تقييمك جاهزًا للحفظ.':'اختر عدد النجوم المناسب لكل سؤال.'}</span><span>{allRated?<CheckCircle2 size={16}/>:<Star size={15}/>} {allRated?'اكتمل التقييم':'من 1 إلى 5 نجوم'}</span></div>
-  </div>
+  </div>}
   {!online&&<div className="feedback-sync-notice" role="status">وضع دون إنترنت · يمكنك تعبئة النموذج وحفظه كالمعتاد.</div>}
   <form className="survey-form" onSubmit={send} aria-busy={busy}>
-   <div className="survey-section-heading"><h2>أسئلة التقييم</h2><span>الملاحظات اختيارية</span></div>
    {form.questions.map((q,i)=>{
     const a=answers[i],rated=a.rating>0,open=expanded[i]??Boolean(a.note);
     return <fieldset className={'survey-question '+(rated?'is-rated':'')} key={i} disabled={busy||!hydrated} aria-labelledby={'survey-question-'+i}>
      <legend className="survey-sr-only">{q}</legend>
-     <div className="survey-question-top"><div className="survey-question-number">{String(i+1).padStart(2,'0')}</div><div className="survey-question-copy"><span>السؤال {i+1} من {total}</span><h3 id={'survey-question-'+i}>{q}</h3></div><span className={'survey-question-status '+(rated?'done':'')}>{rated?<Check size={15}/>:<span className="survey-status-dot"/>}<span>{rated?'تم التقييم':'مطلوب'}</span></span></div>
+     <div className="survey-question-top"><div className="survey-question-number">{String(i+1).padStart(2,'0')}</div><div className="survey-question-copy"><h3 id={'survey-question-'+i}>{q}</h3></div><span className={'survey-question-status '+(rated?'done':'')}>{rated?<Check size={15}/>:<span className="survey-status-dot"/>}<span>{rated?'تم التقييم':'مطلوب'}</span></span></div>
      <div className="survey-rating-panel"><div className="survey-rating-caption"><strong>اختر تقييمك</strong><span aria-live="polite" className={rated?'has-rating':''}>{rated?RATING_LABELS[a.rating]:'لم يتم الاختيار'} {rated&&<b dir="ltr">{a.rating}/5</b>}</span></div>
       <div className="survey-rating-options" role="radiogroup" aria-label={q}>
        {[1,2,3,4,5].map(n=><label key={n} className={'survey-rating-option '+(a.rating>=n?'is-filled ':'')+(a.rating===n?'is-selected':'')}>

@@ -18,12 +18,12 @@ export default function VoiceCompatibilitySetup({languages=['ar','en'],onPrepare
  const prepareStudio=async()=>{await prepare(studio.slice(0,1));const flags=readPreparedVoiceFlags();for(const lang of languages){const pick=studio.find(p=>p.lang===lang&&flags[p.id]);if(pick)onPrepared?.(lang,pick.id);}};
  const card=(p,action)=><section key={p.id} className="hsa-local-voice-card"><div className="hsa-local-header"><span className="hsa-local-avatar">{p.label[0]}</span><span><strong dir="auto">{p.label}</strong><small>{p.accent} · {p.gender==='female'?'نسائي':'رجالي'}</small><small>{ready[p.id]?'مجهّز على الجهاز':'غير محمّل'}</small></span></div>{action}<button type="button" className="outline-btn" disabled={!ready[p.id]||!!busy||!!playing&&playing!==p.id} onClick={()=>preview(p)}>{playing===p.id?<Square size={15}/>:<Play size={15}/>} {playing===p.id?'إيقاف':'تجربة'}</button></section>;
  return <div className="compat-voice-setup">
-  <div className="hsa-local-header"><div><strong>أصوات بجودة عالية</strong><small>نطق أوضح للعربية والإنجليزية · تنزيل واحد نحو 400 ميجابايت لكل الأصوات · الأنسب للكمبيوتر</small></div></div>
+  <div className="hsa-local-header"><div><strong>أصوات بجودة عالية</strong><small>نطق أوضح، نحو 400 ميجابايت. الأنسب للكمبيوتر.</small></div></div>
   <button type="button" className="primary-btn" disabled={!!busy||!!playing||!online||studioReady} onClick={prepareStudio}>{studioBusy?<HsaLoader size={16}/>:studioReady?<CheckCircle2 size={16}/>:<Download size={16}/>} {studioBusy?'جاري التجهيز '+(progress?progress+'%':''):studioReady?'الأصوات العالية جاهزة':'تنزيل الأصوات العالية'}</button>
-  <div className="voice-new-grid">{studio.map(p=>card(p))}</div>
-  <div className="hsa-local-header"><div><strong>أصوات خفيفة</strong><small>للجوال والأجهزة الأقدم · نحو 65 ميجابايت لكل صوت، بالإضافة للمحرك</small></div></div>
+  <details className="voice-list"><summary>تجربة الأصوات العالية ({studio.length})</summary><div className="voice-new-grid">{studio.map(p=>card(p))}</div></details>
+  <details className="voice-list"><summary>أصوات خفيفة للجوال ({light.length})</summary><small>نحو 65 ميجابايت لكل صوت، بالإضافة للمحرك.</small>
   <div className="voice-new-grid">{light.map(p=>card(p,<button type="button" className="outline-btn" disabled={!!busy||!!playing||!online||ready[p.id]} onClick={()=>prepare([p])}>{busy===p.id?<HsaLoader size={15}/>:ready[p.id]?<CheckCircle2 size={15}/>:<Download size={15}/>} {busy===p.id?'جاري التجهيز '+(progress?progress+'%':''):ready[p.id]?'جاهز':'تنزيل الصوت'}</button>))}</div>
-  {lightMissing.length>1&&<button type="button" className="outline-btn" disabled={!!busy||!!playing||!online} onClick={()=>prepare(lightMissing)}><Download size={16}/> تجهيز الأصوات الخفيفة</button>}
+  {lightMissing.length>1&&<button type="button" className="outline-btn" disabled={!!busy||!!playing||!online} onClick={()=>prepare(lightMissing)}><Download size={16}/> تجهيز الأصوات الخفيفة</button>}</details>
   <small>لا تُرسل نصوص المناهج إلى مزوّد الصوت. النطق الآلي يحتاج مراجعة المصطلحات المتخصصة. الأصوات العالية من <a href="https://huggingface.co/Supertone/supertonic-3" target="_blank" rel="noreferrer">Supertonic 3</a> وتُستخدم وفق <a href="https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE" target="_blank" rel="noreferrer">رخصتها وقيود الاستخدام</a>.</small>
  </div>;
 }

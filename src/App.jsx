@@ -492,7 +492,6 @@ export default function App() {
     if(screen==='reader'&&!activeLesson&&library.lessons.length)setLessonId(library.lessons[0].id);
   },[screen,activeLesson,library.lessons]);
   const percentage = activeSections.length ? Math.round(((sectionIndex+1)/activeSections.length)*100) : 0;
-  const reviewed = library.progress.length;
   const notify = s=>{notifyUser(s,'success')};
   const stop = () => {
     playbackRunRef.current+=1;
@@ -1048,11 +1047,11 @@ export default function App() {
         <button className="icon-btn mobile-only" onClick={()=>setDrawer(false)} aria-label="إغلاق القائمة"><X size={20}/></button>
       </div>
       <div className="side-scroll">
-        <button type="button" className={'side-nav device-study-nav '+(screen==='local-study'?'selected':'')} onClick={()=>{stop();setScreen('local-study');setDrawer(false)}}><HardDriveIcon size={19}/><span>مكتبتي المحلية</span></button>
         <SidebarNav
           menu={siteSettings.sidebarMenu}
           isAdmin={isAdmin} isStaff={isStaff} publicPages={publicPages} feedbackVisible={feedbackVisible} activeLesson={activeLesson}
           library={library} subjectId={subjectId} screen={screen}
+          afterHome={<button type="button" className={'side-nav device-study-nav '+(screen==='local-study'?'selected':'')} onClick={()=>{stop();setScreen('local-study');setDrawer(false)}}><HardDriveIcon size={19}/><span>مكتبتي المحلية</span></button>}
           onNavigate={pageId=>{
             if(!publicAllowed(pageId)||(pageId==='incidents'&&!isAdmin))return;
             if(['about','site-settings','feedback','feedback-admin'].includes(pageId))stop();
@@ -1092,7 +1091,6 @@ export default function App() {
           </button>
           {demo&&<span className="demo-pill"><span className="status-dot"/> وضع تجريبي</span>}
           {isStaff&&<span className={'role-pill '+(isAdmin?'role-admin':'role-teacher')}><ShieldCheck size={14}/>{isAdmin?'مشرف':'عضو هيئة التدريس'}</span>}
-          {!isStaff&&configured&&<button type="button" className="staff-entry-btn" onClick={()=>setStaffLogin(true)} aria-label="دخول المشرفين وهيئة التدريس" title="دخول المشرفين وهيئة التدريس"><ShieldCheck size={15}/><span>دخول المشرفين وهيئة التدريس</span></button>}
           <button className="icon-btn" onClick={()=>setTheme(t=>t==='light'?'dark':'light')} aria-label="تغيير المظهر" title="تغيير المظهر">{theme==='light'?<Moon size={19}/>:<Sun size={19}/>}</button>
           {isAdmin&&<button className="top-add" onClick={startNewSubject}><Plus size={17}/><span>مادة جديدة</span></button>}
         </div>
@@ -1126,18 +1124,13 @@ export default function App() {
         </div>}
         {publicAllowed('home')&&screen==='home'&&<>
           <div className="home-hero">
-            <div className="hero-copy"><span className="hero-kicker"><Sparkles size={16}/> مساحتك للتعلم</span><h1>{siteSettings.heroLead} <span>{siteSettings.heroAccent}</span></h1><p>{siteSettings.tagline!==siteSettings.heroLead+' '+siteSettings.heroAccent&&siteSettings.tagline+' — '}دروس وترجمة بلغتين واستماع صوتي، مع حفظ تقدم الدراسة على جهازك دون تسجيل.</p>
-            <div className="hero-actions">{isAdmin&&<button className="primary-btn" onClick={()=>setDialog(library.subjects.length?'import':'subject')}><Upload size={18}/> استيراد ملف دراسي</button>}{activeLesson&&<button className="light-btn" onClick={()=>openLesson(activeLesson.id)}>{library.progress.length?'متابعة القراءة':'ابدأ الدراسة'} <ArrowLeft size={17}/></button>}</div>
+            <div className="hero-copy"><h1>{siteSettings.heroLead} <span>{siteSettings.heroAccent}</span></h1><p>اقرأ المنهج بلغتين، واستمع إليه، ثم اختبر نفسك.</p>
+            <div className="hero-actions">{isAdmin&&<button className="primary-btn" onClick={()=>setDialog(library.subjects.length?'import':'subject')}><Upload size={18}/> استيراد ملف دراسي</button>}{activeLesson&&<button className="light-btn" onClick={()=>openLesson(activeLesson.id)}><span>{library.progress.length?'متابعة القراءة':'ابدأ الدراسة'}<small dir="auto">{activeLesson.title}</small></span> <ArrowLeft size={18}/></button>}</div>
             </div>
             <div className="hero-illustration" aria-hidden="true"><div className="hero-paper hero-paper-back"/><div className="hero-paper hero-paper-front"><div className="paper-dot"/><div className="paper-title-line"/><div className="paper-line"/><div className="paper-line short"/><div className="paper-separator"/><div className="paper-title-line cream"/><div className="paper-line"/><div className="paper-line tiny"/></div><div className="floating-headphones"><Headphones size={33}/></div></div>
           </div>
-          <div className="metrics"><div className="metric"><div className="metric-icon green"><FolderOpen size={21}/></div><div><span>المواد الدراسية</span><strong>{library.subjects.length}</strong></div></div>
-            <div className="metric"><div className="metric-icon blue"><BookText size={21}/></div><div><span>الدروس المضافة</span><strong>{library.lessons.length}</strong></div></div>
-            <div className="metric"><div className="metric-icon gold"><FileText size={21}/></div><div><span>الفقرات المتاحة</span><strong>{(isStaff?library.sections:studySections(library.sections)).length}</strong></div></div>
-            <div className="metric"><div className="metric-icon violet"><CheckCircle2 size={21}/></div><div><span>دروس تابعتها</span><strong>{reviewed}</strong></div></div>
-          </div>
-          <SubjectLibrary library={library} subjects={subjects} subjectId={subjectId} search={search} setSearch={setSearch} isAdmin={isAdmin} canReview={canReview} busy={saving} onSelect={setSubjectId} onCreate={startNewSubject} onSettings={startSubjectEdit} onDelete={ids=>requestLibraryDelete('subjects',ids)}/>
-          {subjectId&&library.subjects.some(s=>s.id===subjectId)&&<ChapterLibrary key={subjectId} subject={library.subjects.find(s=>s.id===subjectId)} rows={lessons} sections={library.sections} progress={library.progress} isStaff={isStaff} canReview={canReview} isAdmin={isAdmin} busy={saving} visibilityBusy={visibilityBusy} onImport={startImport} onOpen={openLesson} onSettings={startChapterSettings} onVisibility={changeVisibility} onDelete={ids=>requestLibraryDelete('lessons',ids,subjectId)}/>}
+          {(isStaff||library.subjects.length>1)&&<SubjectLibrary library={library} subjects={subjects} subjectId={subjectId} search={search} setSearch={setSearch} isAdmin={isAdmin} canReview={canReview} busy={saving} onSelect={setSubjectId} onCreate={startNewSubject} onSettings={startSubjectEdit} onDelete={ids=>requestLibraryDelete('subjects',ids)}/>}
+          {subjectId&&library.subjects.some(s=>s.id===subjectId)&&<ChapterLibrary key={subjectId} single={!isStaff&&library.subjects.length===1} subject={library.subjects.find(s=>s.id===subjectId)} rows={lessons} sections={library.sections} progress={library.progress} isStaff={isStaff} canReview={canReview} isAdmin={isAdmin} busy={saving} visibilityBusy={visibilityBusy} onImport={startImport} onOpen={openLesson} onSettings={startChapterSettings} onVisibility={changeVisibility} onDelete={ids=>requestLibraryDelete('lessons',ids,subjectId)}/>}
         </>}
 
         {publicAllowed('reader')&&screen==='reader'&&!activeLesson&&<div className="no-lessons">
@@ -1146,9 +1139,8 @@ export default function App() {
           {publicAllowed('home')&&<button className="outline-btn" onClick={()=>setScreen('home')}>العودة إلى المكتبة</button>}
         </div>}
         {publicAllowed('reader')&&screen==='reader'&&activeLesson&&<>
-          <div className="reader-breadcrumb"><button onClick={()=>setScreen('home')}>المواد الدراسية</button><ChevronLeft size={15}/><span>{parentTitle(library,activeLesson.subject_id)}</span><ChevronLeft size={15}/><strong dir="auto">{activeLesson.title}</strong></div>
           <div className="reader-top">
-            <div><div className="eyebrow">وضع المذاكرة <span className="small-circle"/> {parentTitle(library,activeLesson.subject_id)}</div><h1 dir="auto">{activeLesson.title}</h1><p>اقرأ المنهج الأصلي واستمع إليه، أو راجع النص والترجمة.</p></div>
+            <div><button type="button" className="reader-back" onClick={()=>setScreen('home')}><ChevronRight size={16}/> {parentTitle(library,activeLesson.subject_id)}</button><h1 dir="auto">{activeLesson.title}</h1></div>
             {canReview&&<button className="outline-btn curriculum-settings-trigger" onClick={()=>setDialog('lesson-settings')}><Settings2 size={17}/> إعدادات الشابتر</button>}
             {activeSections.length>0&&<button className="primary-btn chapter-quiz-trigger" onClick={()=>{stop();setQuizOpen(true)}}><ClipboardList size={17}/> الاختبار الذكي</button>}
           </div>

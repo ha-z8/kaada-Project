@@ -1,6 +1,6 @@
 // A one-time copy of the original published catalog. Private accounts, ratings,
 // draft documents and credentials must never be distributed in this seed.
-export const PUBLIC_SEED_VERSION='public-catalog-2026-12-27-v2';
+export const PUBLIC_SEED_VERSION='public-catalog-2026-12-28-v3';
 const tables=['subjects','lessons','sections','study_document_publications','site_settings','site_feedback_form'];
 const fields={
  subjects:['id','title','description','created_at'],
@@ -28,6 +28,9 @@ export function mergePublicSeed(state,seed){
   // text is unchanged. Local edits and deletions always win.
   const fresh=new Map(seed.tables.sections.map(r=>[r.id,r]));
   for(const row of t.sections){const next=fresh.get(row.id);if(next?.content_ar&&!row.content_ar?.trim()&&row.content_en===next.content_en){row.content_ar=next.content_ar;row.translated_at=next.translated_at;}}
+  // The published settings follow the seed until this browser saves its own.
+  const published=seed.tables.site_settings[0],settings=t.site_settings.find(r=>r.id===1);
+  if(settings&&settings.updated_at===published.updated_at)settings.content=structuredClone(published.content);
   state.publicSeedVersion=PUBLIC_SEED_VERSION;
   return true;
  }

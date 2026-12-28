@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {Fragment,useState} from 'react';
 import {
  LayoutDashboard,BookOpen,Info,Settings2,ShieldCheck,UserRound,
  FolderOpen,Plus,ChevronDown,Activity,Star,ClipboardList
@@ -18,7 +18,7 @@ const allowed=(page,{isAdmin,isStaff,publicPages,feedbackVisible})=>{
 };
 export default function SidebarNav({
  menu,isAdmin,isStaff,feedbackVisible=false,publicPages=['home','reader','about','subjects','help'],activeLesson,library,subjectId,screen,
- onNavigate,onSubject,onNewSubject,
+ onNavigate,onSubject,onNewSubject,afterHome,
 }){
  const [collapsed,setCollapsed]=useState({});
  const {groups}=normalizeSidebarMenu(menu);
@@ -48,12 +48,12 @@ export default function SidebarNav({
       {!library.subjects.length&&<p className="sidebar-empty">لم يضف المشرف أي مادة بعد.</p>}
      </div>;
      const Icon=ICONS[item.id]||Info;
-     return <button key={item.id} type="button"
+     return <Fragment key={item.id}><button type="button"
       className={'side-nav '+(screen===item.id?'selected':'')}
       disabled={item.id==='reader'&&!activeLesson}
       onClick={()=>onNavigate(item.id)}>
       <Icon size={19}/><span>{item.label}</span>
-     </button>;
+     </button>{item.id==='home'&&afterHome}</Fragment>;
     })}
    </section>;
   })}
