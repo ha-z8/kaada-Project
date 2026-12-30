@@ -2716,3 +2716,5 @@ button.subject-panel-toggle{cursor:pointer}
 @media(prefers-reduced-motion:reduce){.intro-video-play{transition:none}}
 .about-feature-card{align-content:start}
 .about-step p,.about-notes-grid p{font-size:13px}
+.about-page>.about-team-section:first-child{padding-top:4px}
+.intro-video-status{position:absolute;z-index:1;margin:0;padding:12px 20px;border-radius:12px;background:var(--surface);color:var(--text)}
