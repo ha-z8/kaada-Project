@@ -78,7 +78,7 @@ export function TeamAvatar({member,scale=1,onImageSize}){
 }
 export default function AboutPage({
  settings=DEFAULT_SITE_SETTINGS,onSettings,onBack,preview=false,
- backLabel='العودة إلى المكتبة',narrationVoice='',narrationVoices,
+ backLabel='ابدأ المذاكرة',narrationVoice='',narrationVoices,
  onNarrationVoiceChange,narrationSpeed=1,onNarrationSpeedChange,narrationVolume=1
 }){
  const site=normalizeSiteSettings(settings);
