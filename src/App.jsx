@@ -1111,7 +1111,7 @@ export default function App() {
           narrationSpeed={speed} onNarrationSpeedChange={setSpeed}
           narrationVolume={listeningVolume}
           onBack={publicAllowed('home')?()=>setScreen('home'):undefined}
-          backLabel="العودة إلى المكتبة"
+          backLabel="ابدأ المذاكرة"
           onSettings={isAdmin?()=>setScreen('site-settings'):undefined}/>}
         {isAdmin&&screen==='site-settings'&&<><SiteSettingsPage settings={siteSettings} isSiteOwner={isSiteOwner} onSaved={value=>{setSiteSettings(value);setSiteSettingsError('');
          notify(value.__offline_queued?'تم حفظ إعدادات المنصة محليًا، وستُنشر بعد المزامنة.':
