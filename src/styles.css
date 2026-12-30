@@ -2697,3 +2697,22 @@ button.subject-panel-toggle{cursor:pointer}
  .storage-panel{padding:20px 16px}
  .storage-cards{grid-template-columns:minmax(0,1fr)}
 }
+
+/* About page: introduction video card and its closable player. */
+.intro-video-card{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:32px;align-items:center;margin-top:20px;padding:20px;background:var(--surface);border:1px solid var(--line);border-radius:18px}
+.intro-video-poster{position:relative;display:block;width:100%;padding:0;border:0;border-radius:12px;overflow:hidden;background:#11381d;cursor:pointer}
+.intro-video-poster img{display:block;width:100%;height:auto}
+.intro-video-poster:focus-visible{outline:3px solid var(--primary);outline-offset:3px}
+.intro-video-play{position:absolute;inset:0;margin:auto;width:72px;height:72px;display:grid;place-items:center;border-radius:50%;background:#11381d;color:#fff;transition:transform .15s ease}
+.intro-video-poster:hover .intro-video-play{transform:scale(1.07)}
+.intro-video-time{position:absolute;bottom:10px;left:10px;padding:3px 9px;border-radius:7px;background:rgba(17,56,29,.88);color:#fff;font-size:13px;font-variant-numeric:tabular-nums}
+.intro-video-text h2{margin:0 0 9px;font-size:clamp(21px,2.3vw,29px);font-weight:900;line-height:1.5;color:var(--text)}
+.intro-video-text p{margin:0 0 20px;font-size:15px;line-height:1.95;color:var(--muted)}
+.intro-video-dialog{width:100%;height:100%;max-width:none;max-height:none;background:rgba(8,24,16,.9)}
+.intro-video-dialog::backdrop{background:none}
+.intro-video-dialog video{display:block;width:min(1280px,100%,calc((100dvh - 136px)*16/9));height:auto;aspect-ratio:16/9;border-radius:14px;background:#000}
+.intro-video-error{max-width:46ch;margin:0;padding:22px;border-radius:14px;background:var(--surface);color:var(--text);line-height:1.9}
+@media(max-width:860px){.intro-video-card{grid-template-columns:minmax(0,1fr);gap:18px;padding:14px}}
+@media(prefers-reduced-motion:reduce){.intro-video-play{transition:none}}
+.about-feature-card{align-content:start}
+.about-step p,.about-notes-grid p{font-size:13px}

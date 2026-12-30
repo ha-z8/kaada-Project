@@ -36,6 +36,8 @@ self.addEventListener('fetch',event=>{
  const url=new URL(request.url);
  if(url.origin===self.location.origin){
   if(url.pathname.startsWith('/.netlify/')||url.pathname.startsWith('/api/'))return;
+  // Video streams in byte ranges straight from the network and never fills the offline cache.
+  if(url.pathname.endsWith('.mp4'))return;
   if(url.pathname.startsWith('/local-models/')){event.respondWith(new Response('',{status:404}));return;}
   if(request.mode==='navigate'){
    event.respondWith((async()=>{

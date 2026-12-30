@@ -10,6 +10,7 @@ import {teamAvatarPublicUrl} from '../lib/teamAvatars.js';
 import {getAvatarFrame,avatarImageGeometry} from '../lib/avatarFrame.js';
 import TeamImageViewer from './TeamImageViewer.jsx';
 import AboutNarration from './AboutNarration.jsx';
+import IntroVideo from './IntroVideo.jsx';
 
 const FEATURE_ICONS={
  book:BookOpen,library:Library,file:FileText,language:Languages,headphones:Headphones,
@@ -82,6 +83,7 @@ export default function AboutPage({
 }){
  const site=normalizeSiteSettings(settings);
  const [viewedMember,setViewedMember]=useState(null);
+ const [videoOpen,setVideoOpen]=useState(false);
  const closeViewer=useCallback(()=>setViewedMember(null),[]);
  const renderSection=id=>{
   if(site.hiddenSections.includes(id))return null;
@@ -157,12 +159,14 @@ export default function AboutPage({
     <span className="about-visual-float"><Headphones size={27}/></span>
    </div>
   </header>
+  <IntroVideo open={videoOpen} onOpen={()=>setVideoOpen(true)} onClose={()=>setVideoOpen(false)}/>
   {!preview&&site.aboutNarrationEnabled&&<div className="about-narration-slot">
-   <AboutNarration settings={site}
+   {/* Unmounted while the video plays, so the two never speak together. */}
+   {!videoOpen&&<AboutNarration settings={site}
     voiceName={narrationVoice} voiceGroups={narrationVoices}
     onVoiceChange={onNarrationVoiceChange}
     speed={narrationSpeed} onSpeedChange={onNarrationSpeedChange}
-    volume={narrationVolume}/>
+    volume={narrationVolume}/>}
   </div>}
   {site.sectionOrder.map(renderSection)}
   {viewedMember&&<TeamImageViewer member={viewedMember} onClose={closeViewer}/>}

@@ -12,6 +12,8 @@ try{
   await page.getByText(name,{exact:true}).waitFor({timeout:30000});
  }
  const photos=page.locator('.about-team-section img');await photos.first().waitFor();
+ // Photos load lazily, once the visitor reaches the team section.
+ await photos.first().scrollIntoViewIfNeeded();
  await page.waitForFunction(()=>Array.from(document.querySelectorAll('.about-team-section img')).filter(i=>i.complete&&i.naturalWidth>0).length===3);
  assert.equal(await photos.count(),3);
  await page.getByRole('button',{name:'تقييم المنصة',exact:true}).click();

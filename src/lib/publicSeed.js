@@ -1,6 +1,6 @@
 // A one-time copy of the original published catalog. Private accounts, ratings,
 // draft documents and credentials must never be distributed in this seed.
-export const PUBLIC_SEED_VERSION='public-catalog-2026-12-28-v3';
+export const PUBLIC_SEED_VERSION='public-catalog-2026-12-30-v4';
 const tables=['subjects','lessons','sections','study_document_publications','site_settings','site_feedback_form'];
 const fields={
  subjects:['id','title','description','created_at'],
