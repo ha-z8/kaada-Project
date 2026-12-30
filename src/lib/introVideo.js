@@ -6,8 +6,15 @@ export const INTRO_VIDEO=Object.freeze({
  width:1280,height:720,duration:'2:03',
 });
 /** GitHub sends no video type, which Safari refuses to stream. Download it and label it instead. */
-export async function downloadIntroVideo(signal){
+export async function downloadIntroVideo(signal,onProgress=()=>{}){
  const response=await fetch(INTRO_VIDEO.src,{signal});
  if(!response.ok)throw Error('Video unavailable');
- return URL.createObjectURL(new Blob([await response.arrayBuffer()],{type:'video/mp4'}));
+ const total=Number(response.headers.get('content-length')),parts=[];
+ let received=0;
+ for(let reader=response.body.getReader(),chunk;!(chunk=await reader.read()).done;){
+  parts.push(chunk.value);received+=chunk.value.length;
+  if(total)onProgress(Math.min(100,received/total*100));
+ }
+ return URL.createObjectURL(new Blob(parts,{type:'video/mp4'}));
 }
+export const formatVideoTime=seconds=>{const s=Math.max(0,Math.floor(seconds||0));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};

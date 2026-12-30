@@ -87,7 +87,7 @@ export default function AboutPage({
  const closeViewer=useCallback(()=>setViewedMember(null),[]);
  const teamFirst=site.sectionOrder[0]==='team';
  const renderSection=(id,index)=>{
-  if(teamFirst&&index===0)return null; // Already shown above the introduction.
+  if(teamFirst&&index===0)return null; // Already shown above the video.
   if(site.hiddenSections.includes(id))return null;
   switch(id){
    case 'mission':return <section className="about-section" key={id} aria-labelledby="about-mission">
@@ -141,7 +141,6 @@ export default function AboutPage({
   }
  };
  return <div className="about-page">
-  {teamFirst&&renderSection('team')}
   <header className="about-page-hero">
    <div className="about-hero-content">
     <div className="eyebrow"><Sparkles size={16}/>{site.aboutEyebrow}</div>
@@ -162,6 +161,7 @@ export default function AboutPage({
     <span className="about-visual-float"><Headphones size={27}/></span>
    </div>
   </header>
+  {teamFirst&&renderSection('team')}
   <IntroVideo open={videoOpen} onOpen={()=>setVideoOpen(true)} onClose={()=>setVideoOpen(false)}/>
   {!preview&&site.aboutNarrationEnabled&&<div className="about-narration-slot">
    {/* Unmounted while the video plays, so the two never speak together. */}

@@ -1,12 +1,14 @@
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {Play,X} from 'lucide-react';
+import VideoPlayer from './VideoPlayer.jsx';
 import {INTRO_VIDEO,downloadIntroVideo} from '../lib/introVideo.js';
 
 function IntroVideoDialog({onClose}){
  const ref=useRef(null);
  const [src,setSrc]=useState(INTRO_VIDEO.src);
  const [status,setStatus]=useState('');
+ const [progress,setProgress]=useState(0);
  // Layout effect: the dialog must close while still in the page, or focus is lost.
  useLayoutEffect(()=>{
   const dialog=ref.current,overflow=document.body.style.overflow;
@@ -17,7 +19,7 @@ function IntroVideoDialog({onClose}){
  useEffect(()=>{
   if(status!=='downloading')return undefined;
   const controller=new AbortController();
-  downloadIntroVideo(controller.signal).then(url=>{
+  downloadIntroVideo(controller.signal,setProgress).then(url=>{
    if(controller.signal.aborted){URL.revokeObjectURL(url);return;}
    setSrc(url);setStatus('downloaded');
   }).catch(()=>{if(!controller.signal.aborted)setStatus('failed')});
@@ -28,11 +30,11 @@ function IntroVideoDialog({onClose}){
   <dialog ref={ref} className="team-image-lightbox-backdrop intro-video-dialog" aria-label="الفيديو التعريفي" dir="rtl"
    onCancel={e=>{e.preventDefault();onClose()}} onClick={e=>{if(e.target===e.currentTarget)onClose()}}>
    <button type="button" className="team-image-lightbox-close" onClick={onClose} aria-label="إغلاق الفيديو" title="إغلاق الفيديو"><X size={22}/></button>
-   {status==='downloading'&&<p className="intro-video-status" role="status">جارٍ تجهيز الفيديو…</p>}
    {status==='failed'
     ?<p className="intro-video-error" role="alert">تعذّر تشغيل الفيديو. تأكد من اتصالك بالإنترنت، ثم أغلق النافذة وافتحه من جديد.</p>
-    :<video src={status==='downloading'?undefined:src} poster={INTRO_VIDEO.poster} width={INTRO_VIDEO.width} height={INTRO_VIDEO.height}
-      controls autoPlay playsInline onError={()=>setStatus(current=>current?'failed':'downloading')}/>}
+    :<VideoPlayer src={status==='downloading'?undefined:src} poster={INTRO_VIDEO.poster} width={INTRO_VIDEO.width} height={INTRO_VIDEO.height}
+      label="الفيديو التعريفي" downloading={status==='downloading'} progress={progress} onClose={onClose}
+      onError={()=>setStatus(current=>current?'failed':'downloading')}/>}
   </dialog>,
   document.body
  );
