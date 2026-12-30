@@ -1,13 +1,13 @@
-// The untouched file lives in /media of the public repository and streams from GitHub, so it
-// uses none of the site's hosting traffic. It stops working if the repository becomes private.
+// Streams from the Cloudflare Pages project "hsa-study-video", so it uses none of the site's
+// hosting traffic. /media keeps the original file and the project's worker.
 export const INTRO_VIDEO=Object.freeze({
- src:'https://raw.githubusercontent.com/ha-z8/kaada-Project/main/media/hsa-intro-v1.mp4',
+ src:'https://hsa-study-video.pages.dev/hsa-intro-v1.mp4',
  poster:'/media/hsa-intro-poster-v1.webp',
  width:1280,height:720,duration:'2:03',bytes:25055781,
 });
 const VIDEO_CACHE='hsa-video-v1';
 export const VIDEO_SAVED_EVENT='hsa-video-saved';
-// GitHub sends no video type, which Safari refuses to play, so the saved copy is labelled here.
+// Safari refuses to play a blob that has no video type.
 const labelled=blob=>new Blob([blob],{type:'video/mp4'});
 export async function savedIntroVideo(){
  try{
