@@ -2772,9 +2772,12 @@ button.subject-panel-toggle{cursor:pointer}
 .error-page details{margin-top:20px;padding-top:14px;border-top:1px solid var(--line)}
 .error-page summary{cursor:pointer;font-weight:700}
 .error-page details .outline-btn{margin-top:10px}
-.about-hero-actions .study-install{width:auto;max-width:100%;justify-items:start}
-.about-hero-actions .study-install-guide{max-width:420px;background:var(--surface);color:var(--text);font-size:14px}
 .storage-panel .study-install{margin-top:14px}
 .storage-panel .study-install>.outline-btn{min-height:44px}
-.about-hero-actions{align-items:flex-start}
-.about-page-hero .study-install-guide .outline-btn{justify-self:start;margin-top:4px;background:var(--surface);color:var(--text);border-color:var(--line)}
+.storage-panel .study-install p{margin:0;font-size:14px;line-height:1.8}
+.install-offer{position:fixed;z-index:30;inset-block-end:calc(16px + env(safe-area-inset-bottom));inset-inline-end:16px;display:flex;align-items:center;gap:10px;max-width:calc(100vw - 32px);padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--text);box-shadow:0 10px 30px rgba(0,0,0,.16)}
+.install-offer img{border-radius:9px}
+.install-offer p{margin:0;font-size:14px;line-height:1.6}
+.install-offer .primary-btn{min-height:40px;padding:8px 14px}
+.install-later{min-height:40px;padding:8px;border:0;background:none;color:var(--muted);font:inherit;font-size:14px;white-space:nowrap;cursor:pointer}
+@media(max-width:560px){.install-offer{inset-inline:12px;max-width:none}.install-offer p{flex:1}}
