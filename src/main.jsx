@@ -14,6 +14,7 @@ import '@fontsource/ibm-plex-sans-arabic/latin-500.css';
 import '@fontsource/ibm-plex-sans-arabic/latin-700.css';
 import './styles.css';
 import {requestPersistentStorageOnce} from './lib/persistentStorage.js';
+import {saveIntroVideoLater} from './lib/introVideo.js';
 import {showCopyrightConsole} from './lib/copyrightConsole.js';
 
 // Register the visible copyright notice immediately after loading the production app.
@@ -32,6 +33,7 @@ if('serviceWorker' in navigator && (location.protocol==='https:'||location.hostn
   navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'})
    .then(registration=>{
     registration.update().catch(()=>{});
+    saveIntroVideoLater();
   }).catch(error=>{recordIncident('hosting','runtime');console.warn('HSA offline shell setup failed:',error)});
  },{once:true});
 }

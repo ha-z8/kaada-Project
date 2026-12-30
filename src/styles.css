@@ -2749,3 +2749,10 @@ button.subject-panel-toggle{cursor:pointer}
 .video-player.is-full.is-idle .video-player-bar:not(:focus-within){opacity:0}
 @media(max-width:560px){.video-player-bar{padding:10px 12px 12px}.video-player-buttons{justify-content:center;gap:8px}.video-player-volume{width:84px}}
 @media(max-height:480px){.video-player{width:min(100%,max(480px,calc((100dvh - 130px)*16/9)))}.video-player-bar{padding:4px 12px 6px}.video-player-buttons{margin-top:0;flex-wrap:nowrap}.video-player-buttons>div{gap:2px}.video-player-buttons select{padding:0 4px}.video-player-volume{width:72px}}
+.offline-everything{display:flex;align-items:center;gap:16px;margin-top:14px;padding:18px;border:1px solid var(--primary);border-radius:14px;background:var(--primary-light)}
+.offline-everything>div{flex:1;min-width:0}
+.offline-everything strong{font-size:16px}
+.offline-everything small{display:block;margin-top:3px;font-size:13px;line-height:1.8;color:var(--text)}
+.offline-everything .is-ok{flex:none;color:var(--primary)}
+.offline-everything .primary-btn{min-height:44px;flex:none}
+@media(max-width:560px){.offline-everything{flex-direction:column;align-items:stretch}.offline-everything .primary-btn{justify-content:center}}

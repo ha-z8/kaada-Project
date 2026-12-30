@@ -6,6 +6,7 @@ import {INTRO_VIDEO,formatVideoTime} from '../src/lib/introVideo.js';
 const read=path=>readFile(new URL('../'+path,import.meta.url));
 test('the introduction video is served untouched and can start before it is fully downloaded',async()=>{
  const video=await read(new URL(INTRO_VIDEO.src).pathname.split('/main/')[1]);
+ assert.equal(video.length,INTRO_VIDEO.bytes);
  assert.equal(createHash('sha256').update(video).digest('hex'),'c539836c34c107d2adda345a7890a76cf8900f082335c36dcde08a3d21464e9f');
  assert.ok(video.indexOf('moov')<video.indexOf('mdat'));
  await read('public'+INTRO_VIDEO.poster);

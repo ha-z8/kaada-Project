@@ -2,11 +2,11 @@ import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {Play,X} from 'lucide-react';
 import VideoPlayer from './VideoPlayer.jsx';
-import {INTRO_VIDEO,downloadIntroVideo} from '../lib/introVideo.js';
+import {INTRO_VIDEO,downloadIntroVideo,savedIntroVideo} from '../lib/introVideo.js';
 
 function IntroVideoDialog({onClose}){
  const ref=useRef(null);
- const [src,setSrc]=useState(INTRO_VIDEO.src);
+ const [src,setSrc]=useState('');
  const [status,setStatus]=useState('');
  const [progress,setProgress]=useState(0);
  // Layout effect: the dialog must close while still in the page, or focus is lost.
@@ -17,11 +17,16 @@ function IntroVideoDialog({onClose}){
   return()=>{dialog.close();document.body.style.overflow=overflow};
  },[]);
  useEffect(()=>{
+  let alive=true;
+  savedIntroVideo().then(blob=>{if(alive)setSrc(blob?URL.createObjectURL(blob):INTRO_VIDEO.src)});
+  return()=>{alive=false};
+ },[]);
+ useEffect(()=>{
   if(status!=='downloading')return undefined;
   const controller=new AbortController();
-  downloadIntroVideo(controller.signal,setProgress).then(url=>{
-   if(controller.signal.aborted){URL.revokeObjectURL(url);return;}
-   setSrc(url);setStatus('downloaded');
+  downloadIntroVideo(controller.signal,setProgress).then(blob=>{
+   if(controller.signal.aborted)return;
+   setSrc(URL.createObjectURL(blob));setStatus('downloaded');
   }).catch(()=>{if(!controller.signal.aborted)setStatus('failed')});
   return()=>controller.abort();
  },[status]);
@@ -31,15 +36,15 @@ function IntroVideoDialog({onClose}){
    onCancel={e=>{e.preventDefault();onClose()}} onClick={e=>{if(e.target===e.currentTarget)onClose()}}>
    <button type="button" className="team-image-lightbox-close" onClick={onClose} aria-label="إغلاق الفيديو" title="إغلاق الفيديو"><X size={22}/></button>
    {status==='failed'
-    ?<p className="intro-video-error" role="alert">تعذّر تشغيل الفيديو. تأكد من اتصالك بالإنترنت، ثم أغلق النافذة وافتحه من جديد.</p>
-    :<VideoPlayer src={status==='downloading'?undefined:src} poster={INTRO_VIDEO.poster} width={INTRO_VIDEO.width} height={INTRO_VIDEO.height}
+    ?<p className="intro-video-error" role="alert">تعذّر تشغيل الفيديو. اتصل بالإنترنت مرة واحدة ليُحفظ على جهازك، ثم افتحه من جديد.</p>
+    :<VideoPlayer src={status==='downloading'||!src?undefined:src} poster={INTRO_VIDEO.poster} width={INTRO_VIDEO.width} height={INTRO_VIDEO.height}
       label="الفيديو التعريفي" downloading={status==='downloading'} progress={progress} onClose={onClose}
       onError={()=>setStatus(current=>current?'failed':'downloading')}/>}
   </dialog>,
   document.body
  );
 }
-/** Poster card. The video downloads only after the visitor opens it, and stops when it is closed. */
+/** Poster card. Plays the copy saved on the device, or streams it, and stops when it is closed. */
 export default function IntroVideo({open,onOpen,onClose}){
  return <section className="about-section intro-video-card" aria-labelledby="about-video">
   <button type="button" className="intro-video-poster" onClick={onOpen} aria-label="تشغيل الفيديو التعريفي">
