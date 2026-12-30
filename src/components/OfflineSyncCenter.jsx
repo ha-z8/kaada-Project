@@ -3,13 +3,15 @@ import {Database,Download,Upload,X} from 'lucide-react';
 import {localDb} from '../lib/localDb.js';
 import {exportBrowserBackup,inspectBackup,restoreBrowserBackup} from '../lib/browserBackup.js';
 import OfflineStatus from './OfflineStatus.jsx';
+import OfflineEverything from './OfflineEverything.jsx';
+import InstallStudyApp from './InstallStudyApp.jsx';
 import LocalTranslationSetup from './LocalTranslationSetup.jsx';
 import VoiceCompatibilitySetup from './VoiceCompatibilitySetup.jsx';
 export default function OfflineSyncCenter({userId}){const [open,setOpen]=useState(false),[has,setHas]=useState(true),[allowed,setAllowed]=useState(false),[password,setPassword]=useState(''),[file,setFile]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState(''),[username,setUsername]=useState(''),[display,setDisplay]=useState(''),[loginPass,setLoginPass]=useState('');
  useEffect(()=>{if(open){localDb.hasAccounts().then(setHas);localDb.canBackup().then(setAllowed);}},[open,userId]);
  // Visitors may study without configuring an owner account. Setup is an explicit action.
  const run=async fn=>{setBusy(true);setError('');setMessage('');try{await fn()}catch(e){setError(e.message)}finally{setBusy(false)}};
- return <><button className="outline-btn storage-entry-btn" onClick={()=>setOpen(true)} aria-label="التخزين المحلي" title="التخزين المحلي والأصوات"><Database size={17}/><span>التخزين المحلي</span></button>{open&&<div className="hsa-quiz-overlay" role="dialog" aria-modal="true" aria-label="التخزين المحلي"><div className="hsa-quiz-panel storage-panel"><header><div><h2>التخزين المحلي</h2><p>موادك وتقدّمك وتحديداتك محفوظة في هذا المتصفح.</p></div><button className="icon-btn" onClick={()=>setOpen(false)} aria-label="إغلاق"><X size={20}/></button></header><OfflineStatus/><h3>تنزيلات اختيارية</h3><p className="storage-hint">للترجمة والاستماع دون إنترنت. تنزّلها مرة واحدة على كل جهاز.</p>
+ return <><button className="outline-btn storage-entry-btn" onClick={()=>setOpen(true)} aria-label="التخزين المحلي" title="التخزين المحلي والأصوات"><Database size={17}/><span>التخزين المحلي</span></button>{open&&<div className="hsa-quiz-overlay" role="dialog" aria-modal="true" aria-label="التخزين المحلي"><div className="hsa-quiz-panel storage-panel"><header><div><h2>التخزين المحلي</h2><p>موادك وتقدّمك وتحديداتك محفوظة في هذا المتصفح.</p></div><button className="icon-btn" onClick={()=>setOpen(false)} aria-label="إغلاق"><X size={20}/></button></header><OfflineStatus/><OfflineEverything/><InstallStudyApp/><h3>تنزيلات منفصلة</h3><p className="storage-hint">إذا أردت المترجم أو صوتًا واحدًا فقط. تنزّلها مرة واحدة على كل جهاز.</p>
  <div className="storage-cards"><LocalTranslationSetup/><VoiceCompatibilitySetup/></div>
  <details className="storage-owner-tools" open={Boolean(userId)}><summary>أدوات صاحب المنصة: الحساب والنسخ الاحتياطي</summary>
  <p>الحسابات والتعديلات تُحفظ في هذا المتصفح وحده. احفظ نسخة مشفّرة دوريًا، خاصة قبل حذف بيانات المتصفح أو الانتقال إلى جهاز آخر.</p>

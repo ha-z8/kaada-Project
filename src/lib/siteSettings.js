@@ -111,7 +111,7 @@ const LEGACY_SITE_SETTINGS=Object.freeze({
  sectionOrder:['team','mission','features','steps','sample','notes'],
  hiddenSections:[],
  sidebarMenu:DEFAULT_SIDEBAR_MENU,
- homePage:'home',
+ homePage:'about',
  publicPages:[...PUBLIC_PAGE_IDS],
 });
 const CURRENT_ABOUT_GUIDE={
@@ -308,7 +308,7 @@ export function normalizeSiteSettings(raw){
   : [...PUBLIC_PAGE_IDS];
  // A public landing destination must always be visible.
  if(!output.publicPages.some(id=>START_PAGE_IDS.includes(id)))output.publicPages.unshift('home');
- const chosen=START_PAGE_IDS.includes(input.homePage)?input.homePage:'home';
+ const chosen=START_PAGE_IDS.includes(input.homePage)?input.homePage:input.homePage==null?DEFAULT_SITE_SETTINGS.homePage:'home';
  output.homePage=output.publicPages.includes(chosen)?chosen
   : START_PAGE_IDS.find(id=>output.publicPages.includes(id))||'home';
  const order=Array.isArray(input.sectionOrder)?input.sectionOrder:[];

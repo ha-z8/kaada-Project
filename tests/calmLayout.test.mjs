@@ -5,12 +5,12 @@ import {mergePublicSeed,PUBLIC_SEED_VERSION} from '../src/lib/publicSeed.js';
 import {groupedLibrary} from '../src/lib/libraryManagement.js';
 import {requestPersistentStorage,storageStatus} from '../src/lib/persistentStorage.js';
 const seed=JSON.parse(await readFile(new URL('../public/initial-data/catalog.json',import.meta.url),'utf8'));
-const old=updated_at=>({publicSeedVersion:'public-catalog-2026-12-27-v2',tables:{sections:[],site_settings:[{id:1,updated_at,content:{homePage:'about'}}]}});
+const old=updated_at=>({publicSeedVersion:'public-catalog-2026-12-27-v2',tables:{sections:[],site_settings:[{id:1,updated_at,content:{homePage:'reader'}}]}});
 test('the site opens on the library, and settings saved in this browser are kept',()=>{
  const untouched=old(seed.tables.site_settings[0].updated_at),edited=old('2027-01-01T00:00:00Z');
  mergePublicSeed(untouched,seed);mergePublicSeed(edited,seed);
- assert.equal(untouched.tables.site_settings[0].content.homePage,'home');assert.equal(untouched.publicSeedVersion,PUBLIC_SEED_VERSION);
- assert.equal(edited.tables.site_settings[0].content.homePage,'about');
+ assert.equal(untouched.tables.site_settings[0].content.homePage,'about');assert.equal(untouched.publicSeedVersion,PUBLIC_SEED_VERSION);
+ assert.equal(edited.tables.site_settings[0].content.homePage,'reader');
  assert.doesNotMatch(JSON.stringify(seed.tables.site_settings),/الدراسة بدون حساب|الشرح المبسط/);
 });
 test('persistent storage reports what the browser really granted',async()=>{

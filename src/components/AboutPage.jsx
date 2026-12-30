@@ -10,6 +10,7 @@ import {teamAvatarPublicUrl} from '../lib/teamAvatars.js';
 import {getAvatarFrame,avatarImageGeometry} from '../lib/avatarFrame.js';
 import TeamImageViewer from './TeamImageViewer.jsx';
 import AboutNarration from './AboutNarration.jsx';
+import IntroVideo from './IntroVideo.jsx';
 
 const FEATURE_ICONS={
  book:BookOpen,library:Library,file:FileText,language:Languages,headphones:Headphones,
@@ -77,13 +78,16 @@ export function TeamAvatar({member,scale=1,onImageSize}){
 }
 export default function AboutPage({
  settings=DEFAULT_SITE_SETTINGS,onSettings,onBack,preview=false,
- backLabel='العودة إلى المكتبة',narrationVoice='',narrationVoices,
+ backLabel='ابدأ المذاكرة',narrationVoice='',narrationVoices,
  onNarrationVoiceChange,narrationSpeed=1,onNarrationSpeedChange,narrationVolume=1
 }){
  const site=normalizeSiteSettings(settings);
  const [viewedMember,setViewedMember]=useState(null);
+ const [videoOpen,setVideoOpen]=useState(false);
  const closeViewer=useCallback(()=>setViewedMember(null),[]);
- const renderSection=id=>{
+ const teamFirst=site.sectionOrder[0]==='team';
+ const renderSection=(id,index)=>{
+  if(teamFirst&&index===0)return null; // Already shown above the video.
   if(site.hiddenSections.includes(id))return null;
   switch(id){
    case 'mission':return <section className="about-section" key={id} aria-labelledby="about-mission">
@@ -157,12 +161,15 @@ export default function AboutPage({
     <span className="about-visual-float"><Headphones size={27}/></span>
    </div>
   </header>
+  {teamFirst&&renderSection('team')}
+  <IntroVideo open={videoOpen} onOpen={()=>setVideoOpen(true)} onClose={()=>setVideoOpen(false)}/>
   {!preview&&site.aboutNarrationEnabled&&<div className="about-narration-slot">
-   <AboutNarration settings={site}
+   {/* Unmounted while the video plays, so the two never speak together. */}
+   {!videoOpen&&<AboutNarration settings={site}
     voiceName={narrationVoice} voiceGroups={narrationVoices}
     onVoiceChange={onNarrationVoiceChange}
     speed={narrationSpeed} onSpeedChange={onNarrationSpeedChange}
-    volume={narrationVolume}/>
+    volume={narrationVolume}/>}
   </div>}
   {site.sectionOrder.map(renderSection)}
   {viewedMember&&<TeamImageViewer member={viewedMember} onClose={closeViewer}/>}

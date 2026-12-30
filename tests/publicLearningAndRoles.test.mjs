@@ -33,7 +33,7 @@ test('local progress ignores malformed records and bounds speed with no shared u
 
 test('settings constrain public landing to approved existing pages and keep a visible homepage',()=>{
  const defaults=normalizeSiteSettings();
- assert.equal(defaults.homePage,'home');
+ assert.equal(defaults.homePage,'about');
  assert.deepEqual(defaults.publicPages,PUBLIC_PAGE_IDS);
  assert.ok(!SITE_OWNER_FIELDS.includes('homePage'));
  assert.ok(!SITE_OWNER_FIELDS.includes('publicPages'));

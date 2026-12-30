@@ -158,7 +158,7 @@ export default function App() {
   const [library,setLibrary] = useState(configured ? emptyData() : structuredClone(sample));
   const [subjectId,setSubjectId] = useState(configured ? null : 'demo-subject');
   const [lessonId,setLessonId] = useState(configured ? null : 'demo-lesson');
-  const [screen,setScreen] = useState('home');
+  const [screen,setScreen] = useState(DEFAULT_SITE_SETTINGS.homePage);
   const [siteSettings,setSiteSettings] = useState(DEFAULT_SITE_SETTINGS);
   const [siteSettingsError,setSiteSettingsError] = useState('');
   const [drawer,setDrawer] = useState(false);
@@ -433,7 +433,7 @@ export default function App() {
   },[dialog]);
   useEffect(()=>{
     let alive=true;
-    loadSiteSettings().then(settings=>{if(alive){setSiteSettings(settings);setSiteSettingsError('');setScreen(current=>current==='home'?settings.homePage:current)}})
+    loadSiteSettings().then(settings=>{if(alive){setSiteSettings(settings);setSiteSettingsError('');setScreen(current=>current===DEFAULT_SITE_SETTINGS.homePage?settings.homePage:current)}})
       .catch(error=>{if(alive)setSiteSettingsError(
        false?'إعدادات المنصة غير محفوظة على هذا الجهاز بعد؛ اتصل بالإنترنت لتحميلها.':
        'تعذّر تحميل الإعدادات: '+shortError(error)
@@ -1111,7 +1111,7 @@ export default function App() {
           narrationSpeed={speed} onNarrationSpeedChange={setSpeed}
           narrationVolume={listeningVolume}
           onBack={publicAllowed('home')?()=>setScreen('home'):undefined}
-          backLabel="العودة إلى المكتبة"
+          backLabel="ابدأ المذاكرة"
           onSettings={isAdmin?()=>setScreen('site-settings'):undefined}/>}
         {isAdmin&&screen==='site-settings'&&<><SiteSettingsPage settings={siteSettings} isSiteOwner={isSiteOwner} onSaved={value=>{setSiteSettings(value);setSiteSettingsError('');
          notify(value.__offline_queued?'تم حفظ إعدادات المنصة محليًا، وستُنشر بعد المزامنة.':

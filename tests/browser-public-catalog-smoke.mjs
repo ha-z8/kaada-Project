@@ -6,12 +6,13 @@ try{
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  const url=process.env.HSA_TEST_URL||'http://127.0.0.1:4173/';
  await page.goto(url,{waitUntil:'domcontentloaded'});
- // The site opens on the library; the team is on the About page.
- await page.locator('button.lesson-item').first().waitFor({timeout:30000});await page.getByRole('button',{name:'عن المنصة',exact:true}).click();
+ // The site opens on the About page, which starts with the team.
  for(const name of ['هزاع عبدالاله الهزاع','سالم عبدالوهاب الفدامه','عبدالوهاب خالد الحبابي']){
   await page.getByText(name,{exact:true}).waitFor({timeout:30000});
  }
  const photos=page.locator('.about-team-section img');await photos.first().waitFor();
+ // Photos load lazily, once the visitor reaches the team section.
+ await photos.first().scrollIntoViewIfNeeded();
  await page.waitForFunction(()=>Array.from(document.querySelectorAll('.about-team-section img')).filter(i=>i.complete&&i.naturalWidth>0).length===3);
  assert.equal(await photos.count(),3);
  await page.getByRole('button',{name:'تقييم المنصة',exact:true}).click();
