@@ -1,3 +1,4 @@
+import InstallStudyApp from './InstallStudyApp.jsx';
 import {useCallback,useState} from 'react';
 import {
  ArrowLeft,BookOpen,BookText,Headphones,Languages,FileText,ShieldCheck,
@@ -150,6 +151,7 @@ export default function AboutPage({
     <div className="about-hero-actions">
      {onBack&&<button type="button" onClick={onBack} className="primary-btn"><BookOpen size={17}/> {preview?'العودة للإعدادات':backLabel} <ArrowLeft size={17}/></button>}
      {onSettings&&<button type="button" className="outline-btn" onClick={onSettings}><Settings2 size={17}/> تخصيص الصفحة</button>}
+     {!preview&&<InstallStudyApp/>}
     </div>
    </div>
    <div className="about-hero-visual" aria-hidden="true">

@@ -2772,3 +2772,9 @@ button.subject-panel-toggle{cursor:pointer}
 .error-page details{margin-top:20px;padding-top:14px;border-top:1px solid var(--line)}
 .error-page summary{cursor:pointer;font-weight:700}
 .error-page details .outline-btn{margin-top:10px}
+.about-hero-actions .study-install{width:auto;max-width:100%;justify-items:start}
+.about-hero-actions .study-install-guide{max-width:420px;background:var(--surface);color:var(--text);font-size:14px}
+.storage-panel .study-install{margin-top:14px}
+.storage-panel .study-install>.outline-btn{min-height:44px}
+.about-hero-actions{align-items:flex-start}
+.about-page-hero .study-install-guide .outline-btn{justify-self:start;margin-top:4px;background:var(--surface);color:var(--text);border-color:var(--line)}
