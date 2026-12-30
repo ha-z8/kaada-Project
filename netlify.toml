@@ -7,7 +7,8 @@
 [[redirects]]
   from = "/*"
   to = "/index.html"
-  status = 200
+  # Existing files are served first. Anything else shows the site's own 404 page.
+  status = 404
 
 
 # HTTPS browser security policies for the public React PWA. Browser-side code is

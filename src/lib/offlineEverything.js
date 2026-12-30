@@ -23,7 +23,7 @@ const update=next=>{state={...state,...next};listeners.forEach(listener=>listene
 export const offlineEverythingState=()=>state;
 export const onOfflineEverything=listener=>{listeners.add(listener);return()=>listeners.delete(listener)};
 /** Prepares whatever is missing, one item at a time. A failed item never blocks the others. */
-export async function prepareEverything(steps=offlineSteps()){
+export async function prepareEverything(steps=offlineSteps(),retryDelay=4000){
  if(state.running)return state.failed;
  update({running:true,step:'',progress:null,failed:[]});
  const report=progress=>{const whole=Math.floor(progress);if(whole!==state.progress)update({progress:whole})};
@@ -34,7 +34,8 @@ export async function prepareEverything(steps=offlineSteps()){
   for(const step of steps){
    if(await step.ready())continue;
    update({step:step.label,progress:null});
-   try{await step.run(report)}catch(error){update({failed:[...state.failed,{label:step.label,message:String(error?.message||error)}]})}
+   // The voice source sometimes refuses a request for a moment, so one more try is worth it.
+   try{await step.run(report).catch(async()=>{await new Promise(done=>setTimeout(done,retryDelay));await step.run(report)})}catch(error){update({failed:[...state.failed,{label:step.label,message:String(error?.message||error)}]})}
   }
  }finally{globalThis.removeEventListener?.(OFFLINE_VOICE_EVENT,onVoice);update({running:false,step:'',progress:null})}
  return state.failed;

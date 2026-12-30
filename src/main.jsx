@@ -6,6 +6,8 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.jsx';
 import AppErrorBoundary from './components/AppErrorBoundary.jsx';
+import ErrorPage from './components/ErrorPage.jsx';
+import {errorDetails,isKnownPath,notFoundDetails} from './lib/errorDetails.js';
 import '@fontsource/ibm-plex-sans-arabic/arabic-400.css';
 import '@fontsource/ibm-plex-sans-arabic/arabic-500.css';
 import '@fontsource/ibm-plex-sans-arabic/arabic-700.css';
@@ -23,7 +25,11 @@ showCopyrightConsole();
 installIncidentCapture();
 requestPersistentStorageOnce();
 
-localDb.ready().then(()=>createRoot(document.getElementById('root')).render(<React.StrictMode><NotificationCenter/><AppErrorBoundary><App /></AppErrorBoundary></React.StrictMode>)).catch(e=>{document.getElementById('root').textContent='تعذّر فتح التخزين المحلي: '+e.message;});
+const root=createRoot(document.getElementById('root'));
+document.documentElement.dataset.theme=(()=>{try{return localStorage.getItem('kaada-study-theme')||'light'}catch{return 'light'}})();
+if(!isKnownPath(location.pathname))root.render(<ErrorPage details={notFoundDetails(location.pathname,location.host)}/>);
+else localDb.ready().then(()=>root.render(<React.StrictMode><NotificationCenter/><AppErrorBoundary><App /></AppErrorBoundary></React.StrictMode>),
+ error=>{console.error('HSA storage error:',error);root.render(<ErrorPage details={errorDetails(error,{storage:true})} onRetry={()=>window.location.reload()}/>)});
 
 
 // Installation and static asset download happen once while connected. IndexedDB

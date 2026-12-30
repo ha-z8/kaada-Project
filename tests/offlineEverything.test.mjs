@@ -7,8 +7,8 @@ test('one button covers the video, the translator and every voice; phones skip o
  assert.deepEqual(offlineSteps(false).map(s=>s.id),['video','translator',...light,'studio']);
  assert.deepEqual(offlineSteps(true).map(s=>s.id),['video','translator',...light]);
 });
-test('saved items are skipped and one failure does not stop the rest',async()=>{
+test('saved items are skipped and a repeated failure does not stop the rest',async()=>{
  const ran=[],step=(label,ready,fail)=>({label,ready:async()=>ready,run:async()=>{ran.push(label);if(fail)throw Error('no space')}});
- const failed=await prepareEverything([step('a',true),step('b',false,true),step('c',false)]);
- assert.deepEqual(ran,['b','c']);assert.deepEqual(failed,[{label:'b',message:'no space'}]);assert.equal(offlineEverythingState().running,false);
+ const failed=await prepareEverything([step('a',true),step('b',false,true),step('c',false)],0);
+ assert.deepEqual(ran,['b','b','c']);assert.deepEqual(failed,[{label:'b',message:'no space'}]);assert.equal(offlineEverythingState().running,false);
 });

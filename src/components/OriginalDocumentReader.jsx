@@ -1,3 +1,4 @@
+import {documentProblem} from '../lib/errorDetails.js';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {BookOpen,ChevronLeft,ChevronRight,Download,Highlighter,Pause,Play,Square,Trash2,Upload,Languages,MessageSquare,Pencil,Undo2,Redo2,Search,PanelRight,Settings2,Maximize2,Minimize2,FileText,Headphones,CheckCircle2,RotateCcw} from 'lucide-react';
 import HsaLoader from './HsaLoader.jsx';
@@ -91,7 +92,7 @@ export default function OriginalDocumentReader({lesson,sections=[],userId,isAdmi
    const data=new Uint8Array(await blob.arrayBuffer());if(!alive)return;
    task=lib.getDocument({data,cMapUrl:'/pdf-support/cmaps/',cMapPacked:true,standardFontDataUrl:'/pdf-support/standard_fonts/',wasmUrl:'/pdf-support/wasm/',isEvalSupported:false});
    const doc=await task.promise;if(alive)setPdf(doc);
-  }catch(e){if(alive)setError('تعذّر فتح PDF. تأكد من سلامة الملف وأنه غير محمي بكلمة مرور.')}
+  }catch(e){if(alive)setError(documentProblem(e,navigator.onLine!==false))}
   finally{if(alive)setLoading(false)}})();
   return()=>{alive=false;task?.destroy()};
  },[blob]);
@@ -112,7 +113,7 @@ export default function OriginalDocumentReader({lesson,sections=[],userId,isAdmi
    textTask=new pdfModule.current.TextLayer({textContentSource:content,container:tl,viewport});await textTask.render();
    if(!alive)return;
    divs.current=textTask.textDivs;const spans=divs.current.map((d,index)=>{const rect=d.getBoundingClientRect();return {index,start:0,end:d.textContent.length,text:d.textContent,y:rect.top,height:rect.height}});pageSpansRef.current=spans;setPageSpans(spans);readyPage.current=pageNo;setHasText(divs.current.some(d=>d.textContent.trim()));
-  }catch(e){if(alive)setError('تعذّر عرض الصفحة.')}
+  }catch(e){if(alive)setError(documentProblem(e,navigator.onLine!==false))}
   finally{if(alive)setRendering(false)}})();
   return()=>{alive=false;readyPage.current=null;renderTask?.cancel();textTask?.cancel();};
  },[pdf,pageNo,width,zoom]);

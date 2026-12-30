@@ -55,8 +55,8 @@ self.addEventListener('fetch',event=>{
      }finally{clearTimeout(timeout)}
     }catch{
      return await caches.match('/')||await caches.match('/index.html')
-      ||new Response('الموقع غير محفوظ بعد. افتحه مرة مع الاتصال بالإنترنت.',{
-       status:503,headers:{'Content-Type':'text/plain; charset=utf-8'}
+      ||new Response('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>لا يوجد اتصال | HSA 4 Study</title><body style="margin:0;min-height:100vh;display:grid;place-items:center;font-family:system-ui,sans-serif;background:#f6f8f6;color:#21342d"><main style="max-width:480px;padding:24px;line-height:1.9"><p dir="ltr" style="text-align:right;font-weight:700;color:#00804a">HSA-OFFLINE</p><h1 style="font-size:24px">لا يوجد اتصال بالإنترنت</h1><p>الموقع غير محفوظ على هذا الجهاز بعد.</p><ol><li>تأكد من اتصالك بالإنترنت.</li><li>افتح الموقع مرة واحدة ليُحفظ، وبعدها يعمل دون إنترنت.</li></ol><p><a href="/" style="color:#00804a;font-weight:700">إعادة المحاولة</a></p></main></body></html>',{
+       status:503,headers:{'Content-Type':'text/html; charset=utf-8'}
       });
     }
    })());
